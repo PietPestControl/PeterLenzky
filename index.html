@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>peterlenzky.de – Tools, Projekte und Videos</title>
+<meta name="description" content="Webtools und Projekte rund um 3D-Druck, Holz und Selbermachen, dazu mein YouTube-Kanal.">
+<style>
+  :root {
+    --bg: #f5f4f1;
+    --surface: #ffffff;
+    --ink: #14161a;
+    --muted: #5f6570;
+    --line: #dedcd6;
+    --accent: #c2570a;
+    --accent-ink: #ffffff;
+    --glow: rgba(255,157,46,.22);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1114;
+      --surface: #171a1f;
+      --ink: #eef0f2;
+      --muted: #9aa1ab;
+      --line: #262b32;
+      --accent: #ff9d2e;
+      --accent-ink: #14100a;
+      --glow: rgba(255,157,46,.16);
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: 4.5rem; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: inherit; }
+  .wrap { max-width: 68rem; margin: 0 auto; padding: 0 1.25rem; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+  /* NAV */
+  nav {
+    position: sticky; top: 0; z-index: 10;
+    background: color-mix(in srgb, var(--bg) 88%, transparent);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--line);
+  }
+  nav .wrap { display: flex; align-items: center; justify-content: space-between; height: 3.6rem; }
+  .brand { font-weight: 750; text-decoration: none; letter-spacing: -.01em; }
+  .brand span { color: var(--accent); }
+  nav ul { display: flex; gap: 1.6rem; list-style: none; margin: 0; padding: 0; }
+  nav ul a { text-decoration: none; color: var(--muted); font-size: .95rem; font-weight: 500; }
+  nav ul a:hover { color: var(--ink); }
+  @media (max-width: 36rem) { nav ul { gap: 1rem; } nav ul a { font-size: .85rem; } .brand { font-size: .95rem; } }
+
+  /* HERO */
+  .hero {
+    position: relative;
+    padding: 6rem 0 4.5rem;
+    background: radial-gradient(40rem 18rem at 12% 0%, var(--glow), transparent 70%);
+  }
+  .hero h1 {
+    margin: 0 0 1.2rem;
+    max-width: 46rem;
+    font-size: clamp(2.4rem, 7.5vw, 4.6rem);
+    line-height: 1.03;
+    letter-spacing: -.035em;
+    font-weight: 780;
+  }
+  .hero h1 em { font-style: normal; color: var(--accent); }
+  .hero p { margin: 0 0 2rem; max-width: 34rem; font-size: 1.2rem; color: var(--muted); }
+  .btns { display: flex; flex-wrap: wrap; gap: .8rem; }
+  .btn {
+    display: inline-block; padding: .8rem 1.4rem; border-radius: .6rem;
+    font-weight: 650; text-decoration: none; border: 1px solid var(--line);
+    transition: transform .12s, background-color .12s;
+  }
+  .btn:hover { transform: translateY(-1px); }
+  .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  .btn.ghost:hover { background: var(--surface); }
+
+  /* SECTIONS */
+  section { padding: 3.5rem 0; }
+  .eyebrow { margin: 0 0 .4rem; color: var(--accent); font-weight: 650; font-size: .9rem; letter-spacing: .08em; text-transform: uppercase; }
+  h2 { margin: 0 0 1.6rem; font-size: clamp(1.7rem, 4.5vw, 2.4rem); letter-spacing: -.025em; line-height: 1.15; }
+
+  /* FILTER */
+  .filters { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1.8rem; }
+  .chip {
+    font: inherit; font-size: .95rem; font-weight: 550;
+    padding: .45rem 1rem; border-radius: 999px;
+    background: transparent; color: var(--muted);
+    border: 1px solid var(--line); cursor: pointer;
+  }
+  .chip:hover { color: var(--ink); }
+  .chip[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+
+  /* CARDS */
+  .grid { display: grid; gap: 1.1rem; grid-template-columns: repeat(auto-fill, minmax(18.5rem, 1fr)); }
+  .card {
+    display: flex; flex-direction: column;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: .9rem;
+    padding: 1.4rem;
+    text-decoration: none;
+    transition: border-color .12s, transform .12s;
+  }
+  .card:hover { border-color: var(--accent); transform: translateY(-2px); }
+  .tag { color: var(--accent); font-size: .8rem; font-weight: 650; letter-spacing: .06em; text-transform: uppercase; margin-bottom: .6rem; }
+  .card h3 { margin: 0 0 .4rem; font-size: 1.2rem; letter-spacing: -.01em; }
+  .card p { margin: 0 0 1.2rem; color: var(--muted); flex: 1; font-size: .98rem; }
+  .go { font-weight: 650; font-size: .95rem; }
+  .go::after { content: " →"; }
+
+  /* YOUTUBE / ABOUT / CONTACT */
+  .panel {
+    display: grid; gap: 1.5rem; align-items: center;
+    background: var(--surface); border: 1px solid var(--line); border-radius: 1.1rem;
+    padding: 2rem;
+  }
+  @media (min-width: 40rem) { .panel.split { grid-template-columns: 1fr auto; } }
+  .panel h2 { margin-bottom: .6rem; }
+  .panel p { margin: 0; color: var(--muted); max-width: 34rem; }
+  .about { max-width: 38rem; color: var(--muted); font-size: 1.1rem; }
+  .about p { margin: 0 0 1rem; }
+
+  footer { border-top: 1px solid var(--line); padding: 1.8rem 0 2.5rem; color: var(--muted); font-size: .9rem; }
+  footer .wrap { display: flex; flex-wrap: wrap; gap: 1rem 2rem; justify-content: space-between; }
+  footer a { text-decoration: none; margin-left: 1.2rem; }
+  footer a:first-child { margin-left: 0; }
+  footer a:hover { color: var(--ink); }
+
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    .card, .btn { transition: none; }
+  }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="wrap">
+    <a class="brand" href="#top">peterlenzky<span>.de</span></a>
+    <ul>
+      <li><a href="#apps">Tools</a></li>
+      <li><a href="#youtube">YouTube</a></li>
+      <li><a href="#ueber-mich">Über mich</a></li>
+      <li><a href="#kontakt">Kontakt</a></li>
+    </ul>
+  </div>
+</nav>
+
+<header class="hero" id="top">
+  <div class="wrap">
+    <h1>Selber bauen, drucken und <em>ausprobieren.</em></h1>
+    <p>Kostenlose Webtools für 3D-Druck, Holz und Alltag, dazu die Videos zu meinen Projekten.</p>
+    <div class="btns">
+      <a class="btn primary" href="#apps">Zu den Tools</a>
+      <a class="btn ghost" href="#youtube">YouTube-Kanal</a>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section id="apps">
+    <div class="wrap">
+      <p class="eyebrow">Tools</p>
+      <h2>Alles direkt im Browser</h2>
+      <div class="filters" id="filters" role="group" aria-label="Kategorie wählen"></div>
+      <div class="grid" id="grid"></div>
+    </div>
+  </section>
+
+  <section id="youtube">
+    <div class="wrap">
+      <div class="panel split">
+        <div>
+          <p class="eyebrow">YouTube</p>
+          <h2>Die Projekte als Video</h2>
+          <p>Hier zeige ich, wie die Sachen entstehen: vom ersten Entwurf bis zum fertigen Ergebnis.</p>
+        </div>
+        <a class="btn primary" id="yt-link" href="#" target="_blank" rel="noopener">Zum Kanal</a>
+      </div>
+    </div>
+  </section>
+
+  <section id="ueber-mich">
+    <div class="wrap">
+      <p class="eyebrow">Über mich</p>
+      <h2>Hallo, schön dass du da bist</h2>
+      <div class="about">
+        <!-- Diesen Text bitte durch deinen eigenen ersetzen -->
+        <p>Hier steht ein kurzer Text über dich: Wer du bist, was du baust und warum du diese Tools gemacht hast.</p>
+        <p>Zwei bis drei Sätze reichen völlig.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="kontakt">
+    <div class="wrap">
+      <div class="panel split">
+        <div>
+          <p class="eyebrow">Kontakt</p>
+          <h2>Fragen oder Ideen?</h2>
+          <p>Schreib mir einfach eine Mail, zum Beispiel bei Wünschen für neue Tools oder Fehlern.</p>
+        </div>
+        <a class="btn primary" id="mail-link" href="#">E-Mail schreiben</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>© <span id="year"></span> peterlenzky.de</span>
+    <span><a href="impressum.html">Impressum</a><a href="datenschutz.html">Datenschutz</a></span>
+  </div>
+</footer>
+
+<script src="apps.js"></script>
+<script>
+  // Links aus apps.js einsetzen
+  document.getElementById("yt-link").href = SITE.youtube;
+  document.getElementById("mail-link").href = "mailto:" + SITE.email;
+  document.getElementById("year").textContent = new Date().getFullYear();
+
+  // Kategorien und Karten automatisch aufbauen
+  const grid = document.getElementById("grid");
+  const filters = document.getElementById("filters");
+  const categories = ["Alle", ...new Set(APPS.map(a => a.category))];
+  let active = "Alle";
+
+  function render() {
+    grid.innerHTML = "";
+    APPS.filter(a => active === "Alle" || a.category === active).forEach(a => {
+      const card = document.createElement("a");
+      card.className = "card";
+      card.href = a.url;
+      const tag = document.createElement("div"); tag.className = "tag"; tag.textContent = a.category;
+      const h = document.createElement("h3"); h.textContent = a.title;
+      const p = document.createElement("p"); p.textContent = a.text;
+      const go = document.createElement("span"); go.className = "go"; go.textContent = "Öffnen";
+      card.append(tag, h, p, go);
+      grid.appendChild(card);
+    });
+    filters.querySelectorAll(".chip").forEach(c =>
+      c.setAttribute("aria-pressed", String(c.dataset.cat === active)));
+  }
+
+  categories.forEach(cat => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "chip"; b.textContent = cat; b.dataset.cat = cat;
+    b.addEventListener("click", () => { active = cat; render(); });
+    filters.appendChild(b);
+  });
+  render();
+</script>
+</body>
+</html>
