@@ -4,7 +4,7 @@
 
 // 1) Deine Kontaktdaten (bitte anpassen)
 const SITE = {
-  youtube: "https://www.youtube.com/@DEIN-KANAL",   // Link zu deinem YouTube-Kanal
+  youtube: "https://www.youtube.com/@PeterLenzky",   // Link zu deinem YouTube-Kanal
   email:   "deine@email.de"                          // deine E-Mail-Adresse
 };
 
