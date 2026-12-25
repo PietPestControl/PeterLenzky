@@ -5,7 +5,7 @@
 // 1) Deine Kontaktdaten (bitte anpassen)
 const SITE = {
   youtube: "https://www.youtube.com/@PeterLenzky",   // Link zu deinem YouTube-Kanal
-  email:   "deine@email.de"                          // deine E-Mail-Adresse
+  email:   "peterlenzky@gmail.com"                          // deine E-Mail-Adresse
 };
 
 // 2) Deine Apps. Eine neue App = ein neuer Eintrag.
