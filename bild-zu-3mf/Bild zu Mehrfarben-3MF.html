@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bild zu Mehrfarben-3MF</title>
+<meta name="claude:search" content="Wandelt ein hochgeladenes Bild in eine 3MF-Datei für den mehrfarbigen 3D-Druck um. Man wählt die Farbreihenfolge von unten nach oben und die Schichtdicke je Farbe.">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<style>
+:root{color-scheme:light;--bg:#e8ebee;--panel:#fff;--ink:#17202a;--mute:#566270;--line:#c5ccd3;--acc:#1457d9;--on:#fff;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#14181d;--panel:#1e242b;--ink:#e7ebef;--mute:#9aa6b2;--line:#39434e;--acc:#6c9bff;--on:#0c1420}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#14181d;--panel:#1e242b;--ink:#e7ebef;--mute:#9aa6b2;--line:#39434e;--acc:#6c9bff;--on:#0c1420}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:960px;margin:auto;padding:20px;display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));align-items:start}
+h1{grid-column:1/-1;margin:0;font-size:1.6rem}
+section{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px;min-width:0}
+h2{font-size:1rem;margin:0 0 8px}
+label{display:block;margin:8px 0;color:var(--mute)}
+input,select,button{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:6px 10px}
+input[type=number]{width:6em}
+input[type=color]{width:48px;height:36px;padding:2px}
+input[type=file]{width:100%}
+button{cursor:pointer}
+button:disabled{opacity:.4;cursor:default}
+.primary{background:var(--acc);color:var(--on);border:0;width:100%;padding:12px;margin-top:12px}
+canvas{width:100%;border-radius:4px}
+.layer{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--line)}
+.layer span{flex:1;min-width:80px}
+p{color:var(--mute);margin:8px 0}
+</style>
+</head>
+<body>
+<main>
+<h1>Bild zu Mehrfarben-3MF</h1>
+<section>
+<h2>Bild und Größe</h2>
+<input type="file" id="file" accept="image/*" aria-label="Bild hochladen">
+<label>Anzahl Farben <select id="n"><option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option></select></label>
+<label>Breite in mm <input type="number" id="width" value="100" min="10" max="500"></label>
+<label>Glättung der Kanten <input type="range" id="smooth" min="0" max="4" step="0.5" value="1.5"></label>
+<canvas id="view" width="1" height="1"></canvas>
+<p id="msg">Lade ein Bild hoch. Am besten klappen Logos und Grafiken mit klaren Flächen.</p>
+</section>
+<section>
+<h2>Farben und Schichten</h2>
+<p>Oben in der Liste ist oben im Druck. Mit den Pfeilen änderst du die Reihenfolge.</p>
+<div id="layers"></div>
+<p id="info"></p>
+<button class="primary" id="go" disabled>3MF speichern</button>
+</section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/earcut@2.2.4/dist/earcut.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+let img=null,W=0,H=0,px,layers=[],map,geo,dl=null;
+(async()=>{try{dl=await window.claude?.use("downloads")}catch(e){}})();
+const hex=c=>'#'+c.map(v=>Math.round(v).toString(16).padStart(2,'0')).join('');
+const rgb=h=>[1,3,5].map(i=>parseInt(h.substr(i,2),16));
+const dist=(a,b)=>2*(a[0]-b[0])**2+4*(a[1]-b[1])**2+3*(a[2]-b[2])**2;
+const nearest=(c,list)=>list.reduce((b,x,i)=>dist(c,x)<dist(c,list[b])?i:b,0);
+
+function analyse(){
+  if(!img)return;
+  W=Math.max(600,Math.min(900,img.width));
+  H=Math.max(1,Math.round(W*img.height/img.width));
+  if(H>1000){W=Math.max(1,Math.round(W*1000/H));H=1000}
+  const c=document.createElement('canvas');c.width=W;c.height=H;
+  const x=c.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(img,0,0,W,H);
+  const d=x.getImageData(0,0,W,H).data;
+  px=[];for(let i=0;i<W*H;i++)px.push(d[i*4+3]<128?null:[d[i*4],d[i*4+1],d[i*4+2]]);
+  const all=px.filter(Boolean);
+  if(!all.length){$('msg').textContent='Das Bild ist komplett durchsichtig. Bitte ein anderes wählen.';return}
+  let cen=[all[0]];
+  while(cen.length<+$('n').value){
+    let far=all[0],best=-1;
+    for(let i=0;i<all.length;i+=3){const m=Math.min(...cen.map(k=>dist(all[i],k)));if(m>best){best=m;far=all[i]}}
+    if(best<=0)break;cen.push(far);
+  }
+  for(let it=0;it<10;it++){
+    const s=cen.map(()=>[0,0,0,0]);
+    for(let i=0;i<all.length;i+=7){const p=all[i],a=s[nearest(p,cen)];a[0]+=p[0];a[1]+=p[1];a[2]+=p[2];a[3]++}
+    cen=cen.map((k,i)=>s[i][3]?[0,1,2].map(j=>s[i][j]/s[i][3]):k);
+  }
+  layers=cen.sort((a,b)=>(a[0]+a[1]+a[2])-(b[0]+b[1]+b[2])).map((k,i)=>({src:k,color:hex(k),t:i?0.6:1.2}));
+  $('msg').textContent='';render();
+}
+function idxMap(){
+  const src=layers.map(l=>l.src);
+  return Int8Array.from(px,p=>p?nearest(p,src):-1);
+}
+// Ausreißer an Kanten entfernen: häufigste Farbe der Nachbarschaft
+function clean(m){
+  const o=m.slice(),n=new Int32Array(8);
+  for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){
+    const i=y*W+x;n.fill(0);
+    for(let dy=-W;dy<=W;dy+=W)for(let dx=-1;dx<=1;dx++)n[m[i+dy+dx]+1]++;
+    for(let k=0;k<7;k++)if(n[k]>=5)o[i]=k-1;
+  }
+  return o;
+}
+function blur(f,w,h,sig){
+  if(sig<=0)return f;
+  const r=Math.ceil(sig*2.5),k=[];let sum=0;
+  for(let i=-r;i<=r;i++){const v=Math.exp(-i*i/(2*sig*sig));k.push(v);sum+=v}
+  const pass=(src,dx,dy)=>{const out=new Float32Array(w*h);
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++){let a=0;
+      for(let i=-r;i<=r;i++){const X=Math.max(0,Math.min(w-1,x+i*dx)),Y=Math.max(0,Math.min(h-1,y+i*dy));a+=src[Y*w+X]*k[i+r]}
+      out[y*w+x]=a/sum}
+    return out};
+  return pass(pass(f,1,0),0,1);
+}
+// Konturen per Marching Squares
+function contours(level){
+  const w=W+2,h=H+2;let f=new Float32Array(w*h);
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(map[y*W+x]>=level)f[(y+1)*w+x+1]=1;
+  f=blur(f,w,h,+$('smooth').value);
+  for(let x=0;x<w;x++)f[x]=f[(h-1)*w+x]=0;
+  for(let y=0;y<h;y++)f[y*w]=f[y*w+w-1]=0;
+  const next=new Map(),pt=new Map(),iso=0.5001;
+  for(let y=0;y<h-1;y++)for(let x=0;x<w-1;x++){
+    const c=[[x,y],[x+1,y],[x+1,y+1],[x,y+1]],v=c.map(p=>f[p[1]*w+p[0]]),cr=[];
+    for(let e=0;e<4;e++){
+      const a=e,b=(e+1)%4;if((v[a]>iso)===(v[b]>iso))continue;
+      const t=(iso-v[a])/(v[b]-v[a]),A=c[a],B=c[b];
+      const key=(Math.min(A[1],B[1])*w+Math.min(A[0],B[0]))*2+(A[0]===B[0]?1:0);
+      pt.set(key,[A[0]+(B[0]-A[0])*t-0.5,H-(A[1]+(B[1]-A[1])*t-0.5)]);
+      cr.push({key,exit:v[a]>iso});
+    }
+    cr.forEach((q,i)=>{if(q.exit)next.set(q.key,cr[(i+cr.length-1)%cr.length].key)});
+  }
+  const loops=[];
+  for(const start of next.keys()){
+    if(!next.has(start))continue;
+    const l=[];let k=start;
+    while(next.has(k)){l.push(pt.get(k));const n=next.get(k);next.delete(k);k=n}
+    const q=simplify(l.reverse());
+    if(q.length>2&&Math.abs(area(q))>6)loops.push(q);
+  }
+  return loops;
+}
+const area=p=>p.reduce((a,q,i)=>{const r=p[(i+1)%p.length];return a+q[0]*r[1]-r[0]*q[1]},0)/2;
+function simplify(l){
+  let far=0,best=0;
+  l.forEach((p,i)=>{const d=Math.hypot(p[0]-l[0][0],p[1]-l[0][1]);if(d>best){best=d;far=i}});
+  const p=[...l,l[0]],keep=new Set([0,far]),stack=[[0,far],[far,l.length]];
+  while(stack.length){
+    const [a,b]=stack.pop(),A=p[a],B=p[b],len=Math.hypot(B[0]-A[0],B[1]-A[1])||1;
+    let m=0,mi=0;
+    for(let i=a+1;i<b;i++){const d=Math.abs((B[0]-A[0])*(A[1]-p[i][1])-(A[0]-p[i][0])*(B[1]-A[1]))/len;if(d>m){m=d;mi=i}}
+    if(m>0.6){keep.add(mi);stack.push([a,mi],[mi,b])}
+  }
+  return l.filter((_,i)=>keep.has(i));
+}
+const inside=(q,p)=>p.reduce((c,a,i)=>{const b=p[(i+1)%p.length];return (a[1]>q[1])!==(b[1]>q[1])&&q[0]<(b[0]-a[0])*(q[1]-a[1])/(b[1]-a[1])+a[0]?!c:c},false);
+function compute(){
+  map=idxMap();if(+$('smooth').value>0)map=clean(clean(map));
+  geo=layers.map((_,level)=>{
+    const loops=contours(level);
+    const polys=loops.filter(l=>area(l)>0).map(l=>({rings:[l],a:area(l)})).sort((a,b)=>a.a-b.a);
+    for(const l of loops.filter(l=>area(l)<0)){const o=polys.find(p=>inside(l[0],p.rings[0]));if(o)o.rings.push(l)}
+    return polys;
+  });
+}
+function preview(){
+  const c=$('view');c.width=W;c.height=H;
+  const x=c.getContext('2d');
+  geo.forEach((polys,i)=>{
+    x.fillStyle=layers[i].color;x.beginPath();
+    for(const p of polys)for(const r of p.rings){r.forEach((q,j)=>x[j?'lineTo':'moveTo'](q[0],H-q[1]));x.closePath()}
+    x.fill('evenodd');
+  });
+  let z=0;
+  $('info').textContent='Farbwechsel: '+layers.map((l,i)=>{const s=`Farbe ${i+1} ab ${z.toFixed(2)} mm`;z+=l.t;return s}).join(', ')+`. Gesamthöhe ${z.toFixed(2)} mm.`;
+  $('go').disabled=false;
+}
+function render(){
+  const box=$('layers');box.textContent='';
+  for(let i=layers.length-1;i>=0;i--){
+    const l=layers[i],row=document.createElement('div');row.className='layer';
+    const col=document.createElement('input');col.type='color';col.value=l.color;col.title='Filamentfarbe';
+    col.oninput=()=>{l.color=col.value;preview()};
+    const name=document.createElement('span');
+    name.textContent=i===0?'Unten':i===layers.length-1?'Oben':'Mitte';
+    const t=document.createElement('input');t.type='number';t.step=0.1;t.min=0.1;t.value=l.t;t.setAttribute('aria-label','Schichtdicke in mm');
+    t.onchange=()=>{l.t=Math.max(0.04,+t.value||0.2);t.value=l.t;preview()};
+    const btn=(txt,dir,label)=>{const b=document.createElement('button');b.textContent=txt;b.setAttribute('aria-label',label);
+      b.disabled=!layers[i+dir];b.onclick=()=>{[layers[i],layers[i+dir]]=[layers[i+dir],layers[i]];render()};return b};
+    row.append(col,name,t,'mm',btn('↑',1,'nach oben'),btn('↓',-1,'nach unten'));
+    box.append(row);
+  }
+  compute();preview();
+}
+function mesh(polys,z0,z1,s){
+  const V=[],T=[];
+  const tri=(a,b,c)=>T.push(`<triangle v1="${a}" v2="${b}" v3="${c}"/>`);
+  for(const p of polys){
+    const pts=p.rings.flat(),holes=[];let n=0;
+    p.rings.forEach((r,i)=>{if(i)holes.push(n);n+=r.length});
+    const base=V.length;
+    for(const q of pts)for(const z of [z0,z1])V.push(`<vertex x="${(q[0]*s).toFixed(4)}" y="${(q[1]*s).toFixed(4)}" z="${z.toFixed(3)}"/>`);
+    const e=earcut(pts.flat(),holes);
+    for(let i=0;i<e.length;i+=3){
+      let [a,b,c]=[e[i],e[i+1],e[i+2]];
+      if(area([pts[a],pts[b],pts[c]])<0)[b,c]=[c,b];
+      tri(base+a*2+1,base+b*2+1,base+c*2+1);tri(base+a*2,base+c*2,base+b*2);
+    }
+    let o=0;
+    for(const r of p.rings){
+      r.forEach((_,i)=>{const a=base+(o+i)*2,b=base+(o+(i+1)%r.length)*2;tri(a,b,b+1);tri(a,b+1,a+1)});
+      o+=r.length;
+    }
+  }
+  return T.length?`<mesh><vertices>${V.join('')}</vertices><triangles>${T.join('')}</triangles></mesh>`:null;
+}
+async function build(){
+  const s=(Math.max(10,+$('width').value||100))/W;
+  let z=0,objs='',comps='',parts='';
+  const used=[];
+  layers.forEach((l,i)=>{
+    const g=mesh(geo[i],z,z+l.t,s);z+=l.t;if(!g)return;
+    const id=i+2;used.push(id);
+    objs+=`<object id="${id}" type="model" name="Farbe ${i+1}" pid="1" pindex="${i}">${g}</object>`;
+    comps+=`<component objectid="${id}"/>`;
+    parts+=`<part id="${id}" subtype="normal_part"><metadata key="name" value="Farbe ${i+1}"/><metadata key="extruder" value="${i+1}"/></part>`;
+  });
+  const top=layers.length+2;
+  const bases=layers.map((l,i)=>`<base name="Farbe ${i+1}" displaycolor="${l.color.toUpperCase()}FF"/>`).join('');
+  const zip=new JSZip();
+  zip.file('[Content_Types].xml','<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/></Types>');
+  zip.file('_rels/.rels','<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Target="/3D/3dmodel.model" Id="rel0" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>');
+  zip.file('3D/3dmodel.model',`<?xml version="1.0" encoding="UTF-8"?><model unit="millimeter" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02"><resources><basematerials id="1">${bases}</basematerials>${objs}<object id="${top}" type="model" name="Bild"><components>${comps}</components></object></resources><build><item objectid="${top}"/></build></model>`);
+  zip.file('Metadata/model_settings.config',`<?xml version="1.0" encoding="UTF-8"?><config><object id="${top}"><metadata key="name" value="Bild"/>${parts}</object></config>`);
+  return zip.generateAsync({type:'blob',compression:'DEFLATE'});
+}
+$('go').onclick=async()=>{
+  $('go').disabled=true;$('msg').textContent='3MF wird erzeugt …';
+  await new Promise(r=>setTimeout(r,50));
+  try{
+    const data=await build();
+    if(dl)await dl.save({filename:'bild.3mf',data});
+    else{const a=document.createElement('a');a.href=URL.createObjectURL(data);a.download='bild.3mf';a.click()}
+    $('msg').textContent='3MF erzeugt.';
+  }catch(e){$('msg').textContent='Nicht gespeichert: '+(e.message||e.code)+'. Versuche es erneut, eventuell mit weniger Detail.'}
+  $('go').disabled=false;
+};
+$('file').onchange=e=>{
+  const f=e.target.files[0];if(!f)return;
+  const i=new Image();
+  i.onload=()=>{img=i;analyse()};
+  i.onerror=()=>$('msg').textContent='Dieses Format kann nicht gelesen werden. Nimm PNG oder JPG.';
+  i.src=URL.createObjectURL(f);
+};
+$('n').onchange=analyse;$('smooth').onchange=()=>img&&render();
+</script>
+</body>
+</html>
