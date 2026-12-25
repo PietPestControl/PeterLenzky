@@ -17,7 +17,7 @@ const APPS = [
     title: "Zuschnittoptimierer",
     text: "Platten mit möglichst wenig Verschnitt aufteilen. Mit gespeichertem Plattenlager.",
     category: "Holz",
-    url: "zuschnittoptimierer/"
+    url: "zuschnitt/"
   },
   {
     title: "SKÅDIS-Behälter",
