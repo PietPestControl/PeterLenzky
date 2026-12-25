@@ -23,7 +23,7 @@ const APPS = [
     title: "SKÅDIS-Behälter",
     text: "Runde und eckige Behälter für IKEA-Lochplatten konfigurieren und für den 3D-Druck exportieren.",
     category: "3D-Druck",
-    url: "skadis-behaelter/"
+    url: "skadis-halter/"
   },
   {
     title: "Bild zu 3MF",
