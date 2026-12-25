@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stadtkarte in Ebenen</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.css">
+<style>
+:root{--bg:#e9edf0;--card:#fff;--ink:#1c2b36;--mut:#5d6f7c;--line:#c9d2d9;--acc:#1f5f8b;
+--c-land:#d8d0b4;--c-water:#3d86c6;--c-forest:#4a8a58;--c-roads:#2a2f33;--c-res:#e0a458;--c-bld:#b4533f}
+@media (prefers-color-scheme:dark){:root{--bg:#141b21;--card:#1d2730;--ink:#e6edf2;--mut:#93a4b1;--line:#34434f;--acc:#6db3e3}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,"Segoe UI",sans-serif}
+main{max-width:1000px;margin:0 auto;padding:28px 18px 60px}
+h1{font:700 1.9rem/1.2 Georgia,"Times New Roman",serif;margin:0 0 6px}
+p.lead{color:var(--mut);margin:0 0 18px;max-width:64ch}
+.bar{display:flex;gap:10px;flex-wrap:wrap;align-items:end;background:var(--card);border:1px solid var(--line);border-radius:8px 8px 0 0;padding:12px 14px;border-bottom:0}
+label{display:flex;flex-direction:column;font-size:.85rem;color:var(--mut);gap:4px}
+label.inl{flex-direction:row;align-items:center;color:var(--ink)}
+input[type=text],input[type=number]{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+#city{width:min(260px,100%)}#size{width:90px}
+button{font:inherit;font-weight:600;padding:9px 16px;border:0;border-radius:6px;background:var(--acc);color:#fff;cursor:pointer}
+button.sec{background:transparent;color:var(--acc);border:1px solid var(--acc)}
+button:disabled{opacity:.5;cursor:wait}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+#map{height:min(480px,62vh);border:1px solid var(--line);border-radius:0 0 8px 8px;z-index:0}
+.hint{color:var(--mut);font-size:.9rem;margin:8px 0 0}
+.go{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-top:14px}
+#status{margin:12px 0;color:var(--mut);min-height:1.5em}
+#status.err{color:#c0392b}
+#out{display:none}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px;margin-top:14px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px;display:flex;flex-direction:column;gap:8px}
+.tile svg,.stack svg{width:100%;height:auto;display:block;background:#fff;border:1px solid var(--line)}
+.tile b{display:flex;justify-content:space-between}
+.stack{max-width:460px;position:relative;background:#fff}
+.stack svg{position:absolute;inset:0;border:0;background:none}
+.stack svg:first-child{position:static;background:#fff}
+h2{font-size:1.1rem;margin:26px 0 0}
+small{color:var(--mut)}
+</style>
+</head>
+<body>
+<main>
+<h1>Stadtkarte in Ebenen</h1>
+<p class="lead">Stadt suchen, Rahmen auf der Karte aufziehen, Ebenen als einzelne SVG-Dateien speichern. Alle Dateien haben denselben Rahmen und dasselbe Maß, damit sie deckungsgleich übereinanderliegen. Kartendaten: © OpenStreetMap-Mitwirkende.</p>
+
+<div class="bar">
+ <label>Stadt oder Ort<input type="text" id="city" placeholder="z. B. Schwerin"></label>
+ <button class="sec" id="find" type="button">Suchen</button>
+ <small style="margin-left:auto">Rechteck-Symbol oben links in der Karte: Rahmen aufziehen</small>
+</div>
+<div id="map"></div>
+<p class="hint">Ohne Rahmen wird der sichtbare Kartenausschnitt verwendet. Der Rahmen lässt sich über das Stift-Symbol an den Ecken verschieben. Maximal etwa 12 km Kantenlänge, mit Gebäuden 6 km.</p>
+
+<div class="go">
+ <label>Längere Kante (mm)<input type="number" id="size" value="150" min="30" max="400"></label>
+ <label class="inl"><input type="checkbox" id="holes" checked> Gewässer aus der Landebene ausschneiden</label>
+ <label class="inl"><input type="checkbox" id="o_res" checked> Wohngebiete</label>
+ <label class="inl"><input type="checkbox" id="o_bld" checked> Gebäude (große Datenmenge)</label>
+ <button id="go" type="button">Karte erzeugen</button>
+</div>
+<div class="go" style="border-top:1px solid var(--line);padding-top:14px">
+ <b>Höhenmodell (3MF)</b>
+ <label>Überhöhung<input type="number" id="exag" value="2" min="0.5" max="10" step="0.5" style="width:80px"></label>
+ <label>Basisdicke (mm)<input type="number" id="base" value="2" min="0.4" max="20" step="0.2" style="width:80px"></label>
+ <label>Gitterpunkte (lange Kante)<input type="number" id="grid" value="200" min="50" max="400" step="50" style="width:90px"></label>
+ <label class="inl"><input type="checkbox" id="o3_roads" checked> Straßen</label>
+ <label>Straßenhöhe (mm)<input type="number" id="hroad" value="0.6" min="0.2" max="3" step="0.2" style="width:80px"></label>
+ <label class="inl"><input type="checkbox" id="o3_bld" checked> Gebäude</label>
+ <label>Gebäudehöhe (mm)<input type="number" id="hbld" value="1.5" min="0.4" max="10" step="0.1" style="width:80px"></label>
+ <button id="go3d" type="button">Höhenmodell erzeugen</button>
+</div>
+<div id="status" role="status"></div>
+<section id="out3d" style="display:none">
+ <h2>Höhenmodell</h2>
+ <canvas id="prev" style="width:100%;max-width:460px;height:auto;border:1px solid var(--line);margin-top:12px;display:block"></canvas>
+ <p id="info3d" class="hint"></p>
+ <button id="dl3d" type="button">3MF speichern</button>
+</section>
+
+<section id="out">
+ <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><h2 style="margin:0">Ebenen</h2><button class="sec" id="all">Alle herunterladen</button></div>
+ <div class="grid" id="tiles"></div>
+ <h2>Übereinandergelegt</h2>
+ <div class="stack" id="stack"></div>
+ <p><small>Straßen sind Linien mit Breite nach Straßentyp (in mm). Für den 3D-Druck die SVG im Slicer oder in Inkscape/Fusion importieren und bei Bedarf „Kontur in Pfad umwandeln“.</small></p>
+</section>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const COL={land:'--c-land',water:'--c-water',forest:'--c-forest',res:'--c-res',bld:'--c-bld',roads:'--c-roads'};
+const NAME={land:'Land',water:'Gewässer',forest:'Wald',res:'Wohngebiete',bld:'Gebäude',roads:'Straßen'};
+const RW={motorway:1.4,trunk:1.2,primary:1.0,secondary:.8,tertiary:.6,residential:.4,unclassified:.4,living_street:.3};
+let layers=null,cityName='karte';
+
+/* Karte + Rahmen */
+const map=L.map('map').setView([53.63,11.41],12);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
+const items=new L.FeatureGroup().addTo(map);
+map.addControl(new L.Control.Draw({
+ draw:{rectangle:{shapeOptions:{color:'#c0392b',weight:2}},polygon:false,polyline:false,circle:false,marker:false,circlemarker:false},
+ edit:{featureGroup:items,remove:true}
+}));
+map.on(L.Draw.Event.CREATED,e=>{items.clearLayers();items.addLayer(e.layer);});
+
+async function find(){
+ const q=$('city').value.trim();if(!q)return;
+ const r=await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&q='+encodeURIComponent(q));
+ const j=await r.json();
+ if(!j.length){setStatus('Ort nicht gefunden. Prüfe die Schreibweise.',1);return;}
+ cityName=j[0].display_name.split(',')[0];
+ const b=j[0].boundingbox.map(Number); // s,n,w,e
+ map.fitBounds([[b[0],b[2]],[b[1],b[3]]]);
+ setStatus('Zieh jetzt einen Rahmen um den gewünschten Ausschnitt.');
+}
+$('find').onclick=()=>find().catch(()=>setStatus('Suche fehlgeschlagen. Internetverbindung prüfen.',1));
+$('city').addEventListener('keydown',e=>{if(e.key==='Enter')$('find').click();});
+function setStatus(t,err){$('status').textContent=t;$('status').className=err?'err':'';}
+
+/* Daten */
+async function overpass(s,w,n,e,opt){
+ const b=`(${s},${w},${n},${e})`;
+ const q=`[out:json][timeout:90];(
+ way["natural"="water"]${b};relation["natural"="water"]${b};
+ way["waterway"~"riverbank|river|canal"]${b};
+ way["landuse"="forest"]${b};relation["landuse"="forest"]${b};
+ way["natural"="wood"]${b};relation["natural"="wood"]${b};
+ ${opt.res?`way["landuse"="residential"]${b};relation["landuse"="residential"]${b};`:''}
+ ${opt.bld?`way["building"]${b};relation["building"]${b};`:''}
+ way["highway"]["highway"!~"footway|path|steps|cycleway|track|service|pedestrian|corridor|bridleway|proposed|construction"]${b};
+ );out geom qt;`;
+ let last='';
+ for(const u of ['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter']){
+  try{const r=await fetch(u,{method:'POST',body:'data='+encodeURIComponent(q)});
+   if(r.ok)return (await r.json()).elements||[];
+   last='Serverantwort '+r.status;}catch(x){last=x.message;}
+ }
+ throw new Error('Kartenserver nicht erreichbar oder überlastet ('+last+'). Kleineren Rahmen wählen oder gleich nochmal versuchen.');
+}
+const geo=g=>(g||[]).filter(p=>p&&p.lat!=null&&p.lon!=null);
+const key=p=>p.lat+','+p.lon;
+function join(segs){
+ const rings=[];segs=segs.filter(s=>s.length>1);
+ while(segs.length){
+  let cur=segs.pop();
+  while(key(cur[0])!==key(cur[cur.length-1])){
+   const end=key(cur[cur.length-1]);
+   const i=segs.findIndex(s=>key(s[0])===end||key(s[s.length-1])===end);
+   if(i<0)break;
+   let s=segs.splice(i,1)[0].slice();if(key(s[0])!==end)s.reverse();
+   cur=cur.concat(s.slice(1));
+  }
+  if(cur.length>3&&key(cur[0])===key(cur[cur.length-1]))rings.push(cur);
+ }
+ return rings;
+}
+function build(els,s,w,n,e,W,H,holes,act){
+ const px=p=>((p.lon-w)/(e-w)*W).toFixed(2),py=p=>((n-p.lat)/(n-s)*H).toFixed(2);
+ const d=r=>'M'+r.map(p=>px(p)+','+py(p)).join('L')+'Z';
+ const line=g=>'M'+g.map(p=>px(p)+','+py(p)).join('L');
+ const L={water:{poly:[],line:[]},forest:{poly:[]},res:{poly:[]},bld:{poly:[]},roads:{}};
+ for(const el of els){
+  try{
+   const t=el.tags||{};let rings=[];
+   if(el.type==='way'){
+    const g=geo(el.geometry);if(g.length<2)continue;
+    const closed=g.length>3&&key(g[0])===key(g[g.length-1]);
+    if(t.highway){const wd=RW[t.highway.replace('_link','')]||.3;(L.roads[wd]=L.roads[wd]||[]).push(line(g));continue;}
+    if(t.waterway&&t.waterway!=='riverbank'&&!(closed&&t.natural==='water')){L.water.line.push(line(g));continue;}
+    if(closed)rings=[g];
+   }else if(el.type==='relation'){
+    rings=join((el.members||[]).filter(m=>m.role==='outer'||m.role==='inner').map(m=>geo(m.geometry)));
+   }
+   if(!rings.length)continue;
+   const tgt=t.building?L.bld:t.natural==='water'||t.waterway==='riverbank'?L.water:t.landuse==='residential'?L.res:(t.landuse==='forest'||t.natural==='wood')?L.forest:null;
+   if(tgt)tgt.poly.push(...rings.map(d));
+  }catch(_){}
+ }
+ return {W,H,L,holes,act};
+}
+function svg(name,color,D){
+ const {W,H,L,holes}=D;let body='';
+ if(name==='land')body=`<path fill-rule="evenodd" fill="${color}" d="M0,0H${W}V${H}H0Z${holes?L.water.poly.join(''):''}"/>`;
+ else if(name==='water')body=`<path fill="${color}" d="${L.water.poly.join('')}"/>`+(L.water.line.length?`<path fill="none" stroke="${color}" stroke-width=".5" stroke-linecap="round" stroke-linejoin="round" d="${L.water.line.join('')}"/>`:'');
+ else if(name==='forest'||name==='res'||name==='bld')body=`<path fill="${color}" d="${L[name].poly.join('')}"/>`;
+ else body=Object.entries(L.roads).map(([wd,p])=>`<path fill="none" stroke="${color}" stroke-width="${wd}" stroke-linecap="round" stroke-linejoin="round" d="${p.join('')}"/>`).join('');
+ return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}mm" height="${H}mm" viewBox="0 0 ${W} ${H}"><defs><clipPath id="c"><rect width="${W}" height="${H}"/></clipPath></defs><g clip-path="url(#c)">${body}</g><rect width="${W}" height="${H}" fill="none" stroke="${color}" stroke-width=".3"/></svg>`;
+}
+const cssv=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+function dl(name){
+ const a=document.createElement('a');
+ a.href=URL.createObjectURL(new Blob([svg(name,'#000',layers)],{type:'image/svg+xml'}));
+ a.download=`${cityName.toLowerCase().replace(/[^a-z0-9äöüß]+/g,'-')}-${name}.svg`;a.click();
+ setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+}
+function render(){
+ $('tiles').innerHTML='';$('stack').innerHTML='';
+ for(const k of layers.act){
+  const t=document.createElement('div');t.className='tile';
+  t.innerHTML=`<b>${NAME[k]}</b>${svg(k,cssv(COL[k]),layers)}`;
+  const b=document.createElement('button');b.className='sec';b.textContent='SVG speichern';b.onclick=()=>dl(k);
+  t.appendChild(b);$('tiles').appendChild(t);
+  $('stack').insertAdjacentHTML('beforeend',svg(k,cssv(COL[k]),layers));
+ }
+ $('out').style.display='block';
+}
+$('all').onclick=()=>layers.act.forEach((k,i)=>setTimeout(()=>dl(k),i*350));
+
+$('go').onclick=async()=>{
+ const go=$('go');go.disabled=true;$('out').style.display='none';
+ try{
+  const lyr=items.getLayers()[0];
+  const bd=lyr?lyr.getBounds():map.getBounds();
+  const s=bd.getSouth(),n=bd.getNorth(),w=bd.getWest(),e=bd.getEast();
+  const kmW=(e-w)*111.32*Math.cos((s+n)/2*Math.PI/180),kmH=(n-s)*111.32;
+  if($('o_bld').checked&&Math.max(kmW,kmH)>6)throw new Error(`Mit Gebäuden höchstens 6 km Kantenlänge (aktuell ${Math.max(kmW,kmH).toFixed(1)} km), sonst werden Daten und SVG sehr groß. Kleineren Rahmen wählen oder Gebäude abwählen.`);
+  if(Math.max(kmW,kmH)>12)throw new Error(`Ausschnitt zu groß (${Math.max(kmW,kmH).toFixed(1)} km). Bitte höchstens 12 km.`);
+  const size=Math.min(400,Math.max(30,+$('size').value||150)),m=Math.max(kmW,kmH);
+  const W=+(size*kmW/m).toFixed(2),H=+(size*kmH/m).toFixed(2);
+  setStatus('Lade Kartendaten …');
+  const opt={res:$('o_res').checked,bld:$('o_bld').checked};
+  const act=['land','water','forest',...(opt.res?['res']:[]),...(opt.bld?['bld']:[]),'roads'];
+  const els=await overpass(s,w,n,e,opt);
+  layers=build(els,s,w,n,e,W,H,$('holes').checked,act);
+  const L=layers.L;
+  setStatus(`${kmW.toFixed(1)} × ${kmH.toFixed(1)} km auf ${W} × ${H} mm. Gefunden: ${L.water.poly.length+L.water.line.length} Gewässer, ${L.forest.poly.length} Waldflächen, ${L.res.poly.length} Wohngebiete, ${L.bld.poly.length} Gebäude, ${Object.values(L.roads).reduce((a,b)=>a+b.length,0)} Straßen.`);
+  render();
+ }catch(err){setStatus(err.message,1);}
+ go.disabled=false;
+};
+
+/* ---- Höhenmodell ---- */
+/*PURE*/
+const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+function crc32(b){let c=-1;for(let i=0;i<b.length;i++)c=CRC[(c^b[i])&255]^(c>>>8);return (~c)>>>0}
+function zip(files){
+ const enc=new TextEncoder(),parts=[],cd=[];let off=0;
+ for(const f of files){
+  const nm=enc.encode(f.name),d=f.data,crc=crc32(d);
+  const h=new DataView(new ArrayBuffer(30));
+  h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x0800,true);h.setUint16(12,0x21,true);
+  h.setUint32(14,crc,true);h.setUint32(18,d.length,true);h.setUint32(22,d.length,true);h.setUint16(26,nm.length,true);
+  parts.push(new Uint8Array(h.buffer),nm,d);
+  const c=new DataView(new ArrayBuffer(46));
+  c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint16(8,0x0800,true);c.setUint16(14,0x21,true);
+  c.setUint32(16,crc,true);c.setUint32(20,d.length,true);c.setUint32(24,d.length,true);c.setUint16(28,nm.length,true);c.setUint32(42,off,true);
+  cd.push(new Uint8Array(c.buffer),nm);off+=30+nm.length+d.length;
+ }
+ let cds=0;cd.forEach(x=>cds+=x.length);
+ const e=new DataView(new ArrayBuffer(22));
+ e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,cds,true);e.setUint32(16,off,true);
+ return new Blob([...parts,...cd,new Uint8Array(e.buffer)],{type:'model/3mf'});
+}
+class M{constructor(){this.V=[];this.T=[]}v(x,y,z){this.V.push(x,y,z);return this.V.length/3-1}t(a,b,c){this.T.push(a,b,c)}}
+function terrainMesh(Z,nx,ny,sx,sy){
+ const m=new M(),n=nx*ny;
+ for(let j=0;j<ny;j++)for(let i=0;i<nx;i++)m.v(i*sx,j*sy,Z[j*nx+i]);
+ for(let j=0;j<ny;j++)for(let i=0;i<nx;i++)m.v(i*sx,j*sy,0);
+ const t=(a,b,c)=>m.t(a,b,c),Tp=(i,j)=>j*nx+i,Bt=(i,j)=>n+j*nx+i;
+ for(let j=0;j<ny-1;j++)for(let i=0;i<nx-1;i++){
+  t(Tp(i,j),Tp(i+1,j),Tp(i+1,j+1));t(Tp(i,j),Tp(i+1,j+1),Tp(i,j+1));
+  t(Bt(i,j),Bt(i+1,j+1),Bt(i+1,j));t(Bt(i,j),Bt(i,j+1),Bt(i+1,j+1));
+ }
+ for(let i=0;i<nx-1;i++){
+  let b0=Bt(i,0),b1=Bt(i+1,0),t0=Tp(i,0),t1=Tp(i+1,0);t(b0,b1,t1);t(b0,t1,t0);
+  b0=Bt(i,ny-1);b1=Bt(i+1,ny-1);t0=Tp(i,ny-1);t1=Tp(i+1,ny-1);t(b1,b0,t0);t(b1,t0,t1);
+ }
+ for(let j=0;j<ny-1;j++){
+  let b0=Bt(0,j),b1=Bt(0,j+1),t0=Tp(0,j),t1=Tp(0,j+1);t(b0,t1,b1);t(b0,t0,t1);
+  b0=Bt(nx-1,j);b1=Bt(nx-1,j+1);t0=Tp(nx-1,j);t1=Tp(nx-1,j+1);t(b0,b1,t1);t(b0,t1,t0);
+ }
+ return m;
+}
+/* Straße als Band mit Breite wd, liegt auf dem Gelände (zAt), Höhe h, ragt dep ins Gelände */
+function ribbon(m,P,wd,zAt,h,dep){
+ const Q=[];for(const p of P){const l=Q[Q.length-1];if(!l||Math.hypot(p[0]-l[0],p[1]-l[1])>1e-4)Q.push(p);}
+ const k=Q.length;if(k<2)return;
+ const D=[];for(let i=0;i<k-1;i++){const dx=Q[i+1][0]-Q[i][0],dy=Q[i+1][1]-Q[i][1],l=Math.hypot(dx,dy);D.push([dx/l,dy/l]);}
+ const id=[];
+ for(let i=0;i<k;i++){
+  const a=D[Math.max(0,i-1)],b=D[Math.min(k-2,i)];
+  let ux=-(a[1]+b[1]),uy=a[0]+b[0];const l=Math.hypot(ux,uy);
+  if(l<1e-6){ux=-b[1];uy=b[0];}else{ux/=l;uy/=l;}
+  const c=Math.max(.5,ux*-b[1]+uy*b[0]),o=wd/2/c,x=Q[i][0],y=Q[i][1],z=zAt(x,y);
+  id.push([m.v(x+ux*o,y+uy*o,z+h),m.v(x-ux*o,y-uy*o,z+h),m.v(x+ux*o,y+uy*o,z-dep),m.v(x-ux*o,y-uy*o,z-dep)]);
+ }
+ for(let i=0;i<k-1;i++){
+  const [TL,TR,BL,BR]=id[i],[TL1,TR1,BL1,BR1]=id[i+1];
+  m.t(TL,TR,TR1);m.t(TL,TR1,TL1);
+  m.t(BL,BR1,BR);m.t(BL,BL1,BR1);
+  m.t(BL,TL1,BL1);m.t(BL,TL,TL1);
+  m.t(BR,BR1,TR1);m.t(BR,TR1,TR);
+ }
+ let [TL,TR,BL,BR]=id[0];m.t(BL,TR,TL);m.t(BL,BR,TR);
+ [TL,TR,BL,BR]=id[k-1];m.t(BL,TL,TR);m.t(BL,TR,BR);
+}
+function earclip(p){
+ const n=p.length,idx=[...Array(n).keys()],out=[];
+ const cr=(a,b,c)=>(p[b][0]-p[a][0])*(p[c][1]-p[a][1])-(p[b][1]-p[a][1])*(p[c][0]-p[a][0]);
+ let guard=0;
+ while(idx.length>3&&guard++<n*n){
+  let cut=false;
+  for(let i=0;i<idx.length;i++){
+   const a=idx[(i+idx.length-1)%idx.length],b=idx[i],c=idx[(i+1)%idx.length];
+   if(cr(a,b,c)<=1e-9)continue;
+   let ok=true;
+   for(const q of idx){if(q===a||q===b||q===c)continue;
+    if(cr(a,b,q)>1e-9&&cr(b,c,q)>1e-9&&cr(c,a,q)>1e-9){ok=false;break;}}
+   if(!ok)continue;
+   out.push(a,b,c);idx.splice(i,1);cut=true;break;
+  }
+  if(!cut)break;
+ }
+ if(idx.length===3)out.push(idx[0],idx[1],idx[2]);
+ return out;
+}
+/* Gebäude: Grundriss-Prisma mit flachem Dach; false, wenn Grundriss nicht zerlegbar */
+function extrude(m,R,zAt,bh,dep){
+ let P=R.map(p=>[p[0],p[1]]);
+ if(P.length>1&&P[0][0]===P[P.length-1][0]&&P[0][1]===P[P.length-1][1])P.pop();
+ const n=P.length;if(n<3)return false;
+ let ar=0;for(let i=0;i<n;i++){const a=P[i],b=P[(i+1)%n];ar+=a[0]*b[1]-b[0]*a[1];}
+ if(ar<0)P.reverse();
+ const tr=earclip(P);if(tr.length!==3*(n-2))return false;
+ const zs=P.map(q=>zAt(q[0],q[1])),zt=Math.max(...zs)+bh,zb=Math.min(...zs)-dep;
+ const T=P.map(q=>m.v(q[0],q[1],zt)),B=P.map(q=>m.v(q[0],q[1],zb));
+ for(let i=0;i<tr.length;i+=3){m.t(T[tr[i]],T[tr[i+1]],T[tr[i+2]]);m.t(B[tr[i]],B[tr[i+2]],B[tr[i+1]]);}
+ for(let i=0;i<n;i++){const j=(i+1)%n;m.t(B[i],B[j],T[j]);m.t(B[i],T[j],T[i]);}
+ return true;
+}
+function clipPoly(P,W,H){
+ const out=[];let cur=null;
+ for(let i=0;i<P.length-1;i++){
+  const x0=P[i][0],y0=P[i][1],dx=P[i+1][0]-x0,dy=P[i+1][1]-y0;let t0=0,t1=1;
+  const chk=(p,q)=>{if(p===0)return q>=0;const r=q/p;if(p<0){if(r>t1)return false;if(r>t0)t0=r;}else{if(r<t0)return false;if(r<t1)t1=r;}return true;};
+  if(chk(-dx,x0)&&chk(dx,W-x0)&&chk(-dy,y0)&&chk(dy,H-y0)){
+   if(t0>0||!cur){cur=[[x0+t0*dx,y0+t0*dy]];out.push(cur);}
+   cur.push([x0+t1*dx,y0+t1*dy]);if(t1<1)cur=null;
+  }else cur=null;
+ }
+ return out;
+}
+function make3mf(objs){
+ const enc=new TextEncoder(),f=x=>x.toFixed(3);
+ const res=objs.map((o,i)=>{const V=[],T=[];
+  for(let k=0;k<o.mesh.V.length;k+=3)V.push(`<vertex x="${f(o.mesh.V[k])}" y="${f(o.mesh.V[k+1])}" z="${f(o.mesh.V[k+2])}"/>`);
+  for(let k=0;k<o.mesh.T.length;k+=3)T.push(`<triangle v1="${o.mesh.T[k]}" v2="${o.mesh.T[k+1]}" v3="${o.mesh.T[k+2]}"/>`);
+  return `<object id="${i+1}" name="${o.name}" type="model" pid="10" pindex="${i}"><mesh><vertices>${V.join('')}</vertices><triangles>${T.join('')}</triangles></mesh></object>`;}).join('');
+ const xml=`<?xml version="1.0" encoding="UTF-8"?>\n<model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02"><resources><basematerials id="10">${objs.map(o=>`<base name="${o.name}" displaycolor="${o.color}"/>`).join('')}</basematerials>${res}</resources><build>${objs.map((o,i)=>`<item objectid="${i+1}"/>`).join('')}</build></model>`;
+ return {blob:zip([
+  {name:'[Content_Types].xml',data:enc.encode('<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/></Types>')},
+  {name:'_rels/.rels',data:enc.encode('<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Target="/3D/3dmodel.model" Id="rel0" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>')},
+  {name:'3D/3dmodel.model',data:enc.encode(xml)}])};
+}
+async function ovp(q){
+ let last='';
+ for(const u of ['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter']){
+  try{const r=await fetch(u,{method:'POST',body:'data='+encodeURIComponent(q)});
+   if(r.ok)return (await r.json()).elements||[];last='Serverantwort '+r.status;}catch(x){last=x.message;}
+ }
+ throw new Error('Kartenserver nicht erreichbar oder überlastet ('+last+'). Kleineren Rahmen wählen oder gleich nochmal versuchen.');
+}
+/*ENDPURE*/
+
+async function heights(s,w,n,e,kmW,kmH,N){
+ const lat0=(s+n)/2,km=Math.max(kmW,kmH),spacing=km*1000/N;
+ let z=Math.min(14,Math.max(8,Math.ceil(Math.log2(156543.03*Math.cos(lat0*Math.PI/180)/spacing))));
+ const wx=(lon,z)=>(lon+180)/360*Math.pow(2,z)*256;
+ const wy=(lat,z)=>{const r=lat*Math.PI/180;return (1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*Math.pow(2,z)*256};
+ let x0,x1,y0,y1;
+ for(;;){x0=Math.floor(wx(w,z)/256);x1=Math.floor(wx(e,z)/256);y0=Math.floor(wy(n,z)/256);y1=Math.floor(wy(s,z)/256);
+  if((x1-x0+1)*(y1-y0+1)<=30||z<=6)break;z--;}
+ const cw=(x1-x0+1)*256,ch=(y1-y0+1)*256,cv=document.createElement('canvas');cv.width=cw;cv.height=ch;
+ const cx=cv.getContext('2d',{willReadFrequently:true});
+ const jobs=[];
+ for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++)jobs.push(new Promise((res,rej)=>{
+  const im=new Image();im.crossOrigin='anonymous';
+  im.onload=()=>{cx.drawImage(im,(x-x0)*256,(y-y0)*256);res();};
+  im.onerror=()=>rej(new Error('Höhendaten konnten nicht geladen werden. Internetverbindung prüfen oder später nochmal versuchen.'));
+  im.src=`https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${x}/${y}.png`;}));
+ await Promise.all(jobs);
+ const px=cx.getImageData(0,0,cw,ch).data,el=new Float32Array(cw*ch);
+ for(let i=0;i<cw*ch;i++)el[i]=px[i*4]*256+px[i*4+1]+px[i*4+2]/256-32768;
+ const nx=kmW>=kmH?N:Math.max(2,Math.round(N*kmW/kmH)),ny=kmW>=kmH?Math.max(2,Math.round(N*kmH/kmW)):N;
+ const E=new Float32Array(nx*ny);
+ for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){
+  const lat=s+(n-s)*j/(ny-1),lon=w+(e-w)*i/(nx-1);
+  const fx=Math.min(cw-1.001,Math.max(0,wx(lon,z)-x0*256-.5)),fy=Math.min(ch-1.001,Math.max(0,wy(lat,z)-y0*256-.5));
+  const ix=Math.floor(fx),iy=Math.floor(fy),ax=fx-ix,ay=fy-iy,k=iy*cw+ix;
+  E[j*nx+i]=(el[k]*(1-ax)+el[k+1]*ax)*(1-ay)+(el[k+cw]*(1-ax)+el[k+cw+1]*ax)*ay;
+ }
+ return {nx,ny,E};
+}
+function drawPrev(E,nx,ny,kmW,kmH,mn,mx){
+ const cv=$('prev');cv.width=nx;cv.height=ny;const c=cv.getContext('2d'),im=c.createImageData(nx,ny);
+ const dx=kmW*1000/(nx-1),dy=kmH*1000/(ny-1),g=(i,j)=>E[Math.min(ny-1,Math.max(0,j))*nx+Math.min(nx-1,Math.max(0,i))];
+ for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){
+  const sx=3*(g(i+1,j)-g(i-1,j))/(2*dx),sy=3*(g(i,j+1)-g(i,j-1))/(2*dy);
+  const sh=Math.max(.15,(.5*sx-.5*sy+.7)/Math.sqrt(sx*sx+sy*sy+1)/.86);
+  const t=(E[j*nx+i]-mn)/Math.max(1,mx-mn),o=((ny-1-j)*nx+i)*4;
+  im.data[o]=(90+t*130)*sh;im.data[o+1]=(140+t*40)*sh;im.data[o+2]=(95+t*60)*sh;im.data[o+3]=255;
+ }
+ c.putImageData(im,0,0);
+}
+let model=null;
+$('go3d').onclick=async()=>{
+ const btn=$('go3d');btn.disabled=true;$('out3d').style.display='none';
+ try{
+  const lyr=items.getLayers()[0],bd=lyr?lyr.getBounds():map.getBounds();
+  const s=bd.getSouth(),n=bd.getNorth(),w=bd.getWest(),e=bd.getEast();
+  const kmW=(e-w)*111.32*Math.cos((s+n)/2*Math.PI/180),kmH=(n-s)*111.32,km=Math.max(kmW,kmH);
+  if(km>40)throw new Error(`Ausschnitt zu groß (${km.toFixed(1)} km). Für das Höhenmodell bitte höchstens 40 km.`);
+  const size=Math.min(400,Math.max(30,+$('size').value||150)),N=Math.min(400,Math.max(50,+$('grid').value||200));
+  const exag=Math.max(.5,+$('exag').value||2),base=Math.max(.4,+$('base').value||2);
+  const needR=$('o3_roads').checked,needB=$('o3_bld').checked;
+  if(needB&&km>6)throw new Error(`Mit Gebäuden höchstens 6 km Kantenlänge (aktuell ${km.toFixed(1)} km). Kleineren Rahmen wählen oder Gebäude abwählen.`);
+  setStatus('Lade Höhendaten …');
+  const {nx,ny,E}=await heights(s,w,n,e,kmW,kmH,N);
+  let mn=1e9,mx=-1e9;for(const v of E){if(v<mn)mn=v;if(v>mx)mx=v;}
+  const W=size*kmW/km,H=size*kmH/km,zs=exag/(km*1000/size);
+  const Z=new Float32Array(nx*ny);for(let k=0;k<Z.length;k++)Z[k]=base+(E[k]-mn)*zs;
+  const sx=W/(nx-1),sy=H/(ny-1);let extra='',roads=null,bld=null;
+  if(needR||needB){
+   setStatus('Lade Straßen und Gebäude …');
+   const bb=`(${s},${w},${n},${e})`;
+   const els=await ovp(`[out:json][timeout:90];(${needR?`way["highway"]["highway"!~"footway|path|steps|cycleway|track|service|pedestrian|corridor|bridleway|proposed|construction"]${bb};`:''}${needB?`way["building"]${bb};`:''});out geom qt;`);
+   const zAt=(x,y)=>{const fx=Math.min(nx-1.001,Math.max(0,x/sx)),fy=Math.min(ny-1.001,Math.max(0,y/sy)),i=Math.floor(fx),j=Math.floor(fy),ax=fx-i,ay=fy-j,k=j*nx+i;
+    return (Z[k]*(1-ax)+Z[k+1]*ax)*(1-ay)+(Z[k+nx]*(1-ax)+Z[k+nx+1]*ax)*ay;};
+   const pj=g=>geo(g).map(p=>[(p.lon-w)/(e-w)*W,(p.lat-s)/(n-s)*H]);
+   const hr=+$('hroad').value||.6,hb=+$('hbld').value||1.5;let nr=0,nb=0;
+   if(needR){roads=new M();for(const el of els){if(!el.tags||!el.tags.highway)continue;
+    const wd=Math.max(.8,RW[el.tags.highway.replace('_link','')]||.3);
+    for(const seg of clipPoly(pj(el.geometry),W,H)){ribbon(roads,seg,wd,zAt,hr,.1);nr++;}}}
+   if(needB){bld=new M();for(const el of els){if(!el.tags||!el.tags.building)continue;
+    const g=geo(el.geometry);if(g.length<4||key(g[0])!==key(g[g.length-1]))continue;
+    const P=pj(g);if(P.some(q=>q[0]<-1e-6||q[0]>W+1e-6||q[1]<-1e-6||q[1]>H+1e-6))continue;
+    let ar=0;for(let i=0;i<P.length-1;i++)ar+=P[i][0]*P[i+1][1]-P[i+1][0]*P[i][1];
+    if(Math.abs(ar)/2<.6)continue;
+    if(extrude(bld,P,zAt,hb,.1))nb++;}}
+   extra=` Enthalten: ${nr} Straßenabschnitte, ${nb} Gebäude (sehr kleine Grundrisse unter 0,6 mm² ausgelassen).`;
+  }
+  model={Z,nx,ny,sx,sy,roads,bld};
+  drawPrev(E,nx,ny,kmW,kmH,mn,mx);
+  $('info3d').textContent=`Höhe ${mn.toFixed(0)} bis ${mx.toFixed(0)} m. Modell ${W.toFixed(0)} × ${H.toFixed(0)} mm, ${(base+(mx-mn)*zs).toFixed(1)} mm hoch (inkl. ${base} mm Basis), ${nx} × ${ny} Gitterpunkte.`+(mx-mn<5?' Sehr flaches Gelände: Überhöhung erhöhen, damit man etwas sieht.':'')+extra;
+  $('out3d').style.display='block';setStatus('Höhenmodell fertig.');
+ }catch(err){setStatus(err.message,1);}
+ btn.disabled=false;
+};
+$('dl3d').onclick=()=>{
+const objs=[{name:'Gelaende',color:'#4A8A58',mesh:terrainMesh(model.Z,model.nx,model.ny,model.sx,model.sy)}];
+ if(model.roads&&model.roads.T.length)objs.push({name:'Strassen',color:'#2A2F33',mesh:model.roads});
+ if(model.bld&&model.bld.T.length)objs.push({name:'Gebaeude',color:'#B4533F',mesh:model.bld});
+ const m=make3mf(objs),a=document.createElement('a');
+ a.href=URL.createObjectURL(m.blob);a.download=`${cityName.toLowerCase().replace(/[^a-z0-9äöüß]+/g,'-')}-hoehenmodell.3mf`;a.click();
+ setTimeout(()=>URL.revokeObjectURL(a.href),3000);
+};
+</script>
+</body>
+</html>
