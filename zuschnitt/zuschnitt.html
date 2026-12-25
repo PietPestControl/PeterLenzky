@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Zuschnitt-Optimierer</title>
+<style>
+:root{--bg:#fafaf7;--card:#fff;--tx:#1d1d1b;--mut:#6b6b66;--bd:#dcdcd4;--ac:#8a5a2b;--acx:#fff;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#171715;--card:#222220;--tx:#eeeee8;--mut:#9a9a92;--bd:#3a3a36;--ac:#d09a5e;--acx:#1a1a18;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#171715;--card:#222220;--tx:#eeeee8;--mut:#9a9a92;--bd:#3a3a36;--ac:#d09a5e;--acx:#1a1a18;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;padding:12px;max-width:900px;margin-inline:auto}
+h1{font-size:20px;margin:6px 0 12px}h2{font-size:16px;margin:0 0 8px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px;margin-bottom:12px}
+.row{display:grid;grid-template-columns:1.4fr 1fr 1fr .8fr auto;gap:6px;margin-bottom:6px;align-items:center}
+.hdr{color:var(--mut);font-size:12px}
+input[type=text],input[type=number]{width:100%;min-width:0;padding:8px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx);font:inherit}
+button{padding:8px 12px;border-radius:8px;border:1px solid var(--bd);background:var(--card);color:var(--tx);font:inherit;cursor:pointer}
+button.p{background:var(--ac);color:var(--acx);border-color:var(--ac);font-weight:600}
+.x{padding:8px 10px}
+.opts{display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin-top:8px}
+.opts label{display:flex;gap:6px;align-items:center}.opts input[type=number]{width:80px}
+.sum{color:var(--mut);margin:6px 0}
+.sheet{overflow-x:auto;margin-bottom:14px}
+svg{max-width:100%;height:auto;display:block}
+.warn{color:#c0392b;font-weight:600}
+</style>
+</head>
+<body>
+<h1>🪚 Zuschnitt-Optimierer</h1>
+
+<div class="card">
+<h2>Lager (vorhandenes Material)</h2>
+<div class="row hdr"><span>Name</span><span>Länge mm</span><span>Breite mm</span><span>Anzahl</span><span></span></div>
+<div id="stock"></div>
+<button onclick="addRow('stock')">+ Platte</button>
+<div class="sum">Wird automatisch auf diesem Gerät gespeichert.</div>
+</div>
+
+<div class="card">
+<h2>Zuschnitte</h2>
+<div class="row hdr"><span>Name</span><span>Länge mm</span><span>Breite mm</span><span>Anzahl</span><span></span></div>
+<div id="parts"></div>
+<button onclick="addRow('parts')">+ Teil</button>
+<div class="opts">
+<label>Sägeblatt mm <input type="number" id="kerf" value="3" min="0" step="0.5"></label>
+<label><input type="checkbox" id="rot" checked> Drehen erlaubt (keine Maserung)</label>
+</div>
+<div style="margin-top:10px"><button class="p" onclick="calc()">Berechnen</button></div>
+</div>
+
+<div id="out"></div>
+
+<script>
+const D={stock:[{n:"Multiplex",l:2500,w:1250,q:2}],parts:[{n:"Seite",l:800,w:400,q:2},{n:"Boden",l:700,w:350,q:3}],kerf:3,rot:true};
+let S=D;
+try{const r=localStorage.getItem("zuschnitt");if(r)S=JSON.parse(r)}catch(e){}
+function save(){try{localStorage.setItem("zuschnitt",JSON.stringify(S))}catch(e){}}
+function render(k){
+  document.getElementById(k).innerHTML=S[k].map((r,i)=>`<div class="row">
+  <input type="text" value="${r.n||""}" onchange="S.${k}[${i}].n=this.value;save()">
+  <input type="number" value="${r.l}" onchange="S.${k}[${i}].l=+this.value;save()">
+  <input type="number" value="${r.w}" onchange="S.${k}[${i}].w=+this.value;save()">
+  <input type="number" value="${r.q}" min="1" onchange="S.${k}[${i}].q=+this.value;save()">
+  <button class="x" onclick="S.${k}.splice(${i},1);save();render('${k}')">✕</button></div>`).join("");
+}
+function addRow(k){S[k].push({n:"",l:0,w:0,q:1});save();render(k)}
+function init(){render("stock");render("parts");kerf.value=S.kerf;rot.checked=S.rot;
+  kerf.onchange=()=>{S.kerf=+kerf.value;save()};rot.onchange=()=>{S.rot=rot.checked;save()}}
+init();
+
+function packSheet(W,H,parts,k,rot){
+  let free=[{x:0,y:0,w:W,h:H}],placed=[],left=[];
+  for(const p of parts){
+    let best=null;
+    for(let i=0;i<free.length;i++){
+      const f=free[i];
+      for(const r of (rot?[0,1]:[0])){
+        const pw=r?p.w:p.l,ph=r?p.l:p.w;
+        if(pw<=f.w+1e-6&&ph<=f.h+1e-6){
+          const sc=Math.min(f.w-pw,f.h-ph);
+          if(!best||sc<best.sc)best={i,pw,ph,sc,r};
+        }
+      }
+    }
+    if(!best){left.push(p);continue}
+    const f=free.splice(best.i,1)[0],{pw,ph}=best;
+    placed.push({x:f.x,y:f.y,w:pw,h:ph,p});
+    const rw=f.w-pw-k,bh=f.h-ph-k;
+    let a,b;
+    if(f.w-pw<f.h-ph){a={x:f.x+pw+k,y:f.y,w:rw,h:ph};b={x:f.x,y:f.y+ph+k,w:f.w,h:bh}}
+    else{a={x:f.x+pw+k,y:f.y,w:rw,h:f.h};b={x:f.x,y:f.y+ph+k,w:pw,h:bh}}
+    if(a.w>0&&a.h>0)free.push(a);
+    if(b.w>0&&b.h>0)free.push(b);
+  }
+  return{placed,left};
+}
+function run(order,parts0,sheets,k,rot){
+  let parts=parts0.slice().sort(order),res=[];
+  for(const sh of sheets){
+    if(!parts.length)break;
+    const r=packSheet(sh.l,sh.w,parts,k,rot);
+    if(r.placed.length){res.push({sh,placed:r.placed});parts=r.left}
+  }
+  const used=res.reduce((a,s)=>a+s.placed.reduce((b,q)=>b+q.w*q.h,0),0);
+  const tot=res.reduce((a,s)=>a+s.sh.l*s.sh.w,0);
+  return{res,left:parts,waste:tot-used,tot};
+}
+function calc(){
+  const k=Math.max(0,+kerf.value||0),rot=rotEl();
+  const sheets=[];S.stock.forEach(s=>{for(let i=0;i<s.q;i++)sheets.push({n:s.n||"Platte",l:s.l,w:s.w})});
+  const parts=[];S.parts.forEach((p,pi)=>{for(let i=0;i<p.q;i++)parts.push({n:p.n||("Teil "+(pi+1)),l:p.l,w:p.w,c:pi})});
+  const out=document.getElementById("out");
+  if(!sheets.length||!parts.length){out.innerHTML='<div class="card warn">Bitte Lager und Zuschnitte ausfüllen.</div>';return}
+  const orders=[(a,b)=>b.l*b.w-a.l*a.w,(a,b)=>Math.max(b.l,b.w)-Math.max(a.l,a.w),(a,b)=>b.l-a.l,(a,b)=>b.w-a.w,(a,b)=>Math.min(b.l,b.w)-Math.min(a.l,a.w)];
+  let best=null;
+  for(const o of orders){const r=run(o,parts,sheets,k,rot);
+    if(!best||r.left.length<best.left.length||(r.left.length===best.left.length&&(r.res.length<best.res.length||(r.res.length===best.res.length&&r.waste<best.waste))))best=r}
+  let h=`<div class="card"><h2>Ergebnis</h2><div class="sum">${best.res.length} Platte(n) genutzt · Verschnitt ${best.tot?(best.waste/best.tot*100).toFixed(1):0} %</div>`;
+  if(best.left.length)h+=`<div class="warn">${best.left.length} Teil(e) passen nicht: ${best.left.map(p=>`${p.n} ${p.l}×${p.w}`).join(", ")}</div>`;
+  best.res.forEach((s,i)=>{
+    const W=s.sh.l,H=s.sh.w,fs=Math.max(W,H)/45;
+    h+=`<div class="sheet"><div class="sum">Platte ${i+1}: ${s.sh.n} ${W}×${H} mm</div><svg viewBox="0 0 ${W} ${H}"><rect width="${W}" height="${H}" fill="none" stroke="currentColor" stroke-width="${fs/6}" opacity=".5"/>`;
+    s.placed.forEach(q=>{
+      h+=`<rect x="${q.x}" y="${q.y}" width="${q.w}" height="${q.h}" fill="hsl(${q.p.c*67%360},60%,62%)" stroke="#222" stroke-width="${fs/10}"/>`;
+      if(q.w>fs*3&&q.h>fs*2.2)h+=`<text x="${q.x+q.w/2}" y="${q.y+q.h/2}" font-size="${fs}" text-anchor="middle" fill="#111"><tspan x="${q.x+q.w/2}" dy="-.1em">${esc(q.p.n)}</tspan><tspan x="${q.x+q.w/2}" dy="1.2em">${q.w}×${q.h}</tspan></text>`;
+    });
+    h+=`</svg></div>`;
+  });
+  out.innerHTML=h+"</div>";
+  out.scrollIntoView({behavior:"smooth"});
+}
+function rotEl(){return document.getElementById("rot").checked}
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
+</script>
+</body>
+</html>
