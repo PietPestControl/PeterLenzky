@@ -32,7 +32,7 @@ const APPS = [
     url: "bild-zu-3mf/"
   },
   {
-    title: "Stadtkarten",
+    title: "Stadtkarte",
     text: "Karte einer Stadt in getrennten SVG-Ebenen exportieren: Gewässer, Land, Wald, Straßen.",
     category: "3D-Druck",
     url: "Stadtkarte/"
