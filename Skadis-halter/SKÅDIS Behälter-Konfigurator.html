@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>SKÅDIS Behälter-Konfigurator</title>
+<meta name="claude:search" content="Konfigurator für 3D-gedruckte Behälter, die an IKEA SKÅDIS Lochplatten hängen. Rund oder eckig, Innenmaße, Eckenradius, Höhe und Hakenanzahl per Plus-Minus-Buttons, 3D-Live-Vorschau, Export von Behälter und separaten Haken als STL oder 3MF.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+:root{--bg:#f2f1ed;--fg:#16140f;--card:#fff;--mut:#625f57;--ac:#ff5a1f;--bd:rgba(22,20,15,.12);--ink:#16140f;--on:#fff;--v1:#fffefb;--v2:#e3e8e6;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f0f0e;--fg:#f4f2ec;--card:#1a1a18;--mut:#aeaba1;--ac:#ff7a45;--bd:rgba(255,255,255,.14);--ink:#f4f2ec;--on:#16140f;--v1:#2a3134;--v2:#13181a}}
+:root[data-theme="dark"]{--bg:#0f0f0e;--fg:#f4f2ec;--card:#1a1a18;--mut:#aeaba1;--ac:#ff7a45;--bd:rgba(255,255,255,.14);--ink:#f4f2ec;--on:#16140f;--v1:#2a3134;--v2:#13181a}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.4 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased;display:flex;flex-direction:column;overflow:hidden}
+.top{display:flex;align-items:center;gap:12px;padding:12px 18px;flex:none}
+.mark{width:38px;height:38px;border-radius:12px;background:var(--ac);display:grid;place-items:center;flex:none}
+h1{font-size:18px;line-height:1.1;letter-spacing:-.01em;margin:0;font-weight:700}
+.top p{margin:2px 0 0;font-size:12.5px;color:var(--mut)}
+.sp{flex:1}
+.chip{padding:7px 13px;border-radius:99px;background:var(--card);border:1px solid var(--bd);font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:14px;padding:0 18px 18px}
+#view{position:relative;min-height:0;border-radius:22px;overflow:hidden;border:1px solid var(--bd);background:radial-gradient(circle at 50% 35%,var(--v1),var(--v2))}
+#view canvas{position:absolute;inset:0}
+.pill{position:absolute;z-index:2;top:14px;right:14px;padding:7px 13px;border-radius:99px;border:1px solid var(--bd);background:var(--card);color:var(--mut);font:600 13px Inter,system-ui,sans-serif;cursor:pointer}
+.pill::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--bd);margin-right:7px}
+.pill.on{color:var(--fg)}.pill.on::before{background:var(--ac)}
+.hint{position:absolute;z-index:2;bottom:12px;left:0;right:0;text-align:center;font-size:12px;color:var(--mut);pointer-events:none}
+.panel{display:flex;flex-direction:column;gap:10px;min-height:0;background:var(--card);border:1px solid var(--bd);border-radius:22px;padding:14px}
+.tabs,.seg{display:flex;gap:4px;background:var(--bg);padding:4px;border-radius:14px;border:1px solid var(--bd);flex:none}
+.tab,.seg button{flex:1;padding:9px 6px;border:0;border-radius:10px;background:transparent;color:var(--mut);font:600 14px Inter,system-ui,sans-serif;cursor:pointer;transition:.15s}
+.tab.on,.seg button.on{background:var(--card);color:var(--fg);box-shadow:0 2px 8px rgba(0,0,0,.18)}
+.seg{margin-bottom:10px}
+.segs{display:grid;grid-template-columns:2fr 3.4fr;gap:8px;margin-bottom:10px}
+.dice::before{content:"⟳ "}
+.segs .seg{margin:0}
+.segs .seg button{padding:8px 2px;font-size:13px}
+.pane{display:none;flex:1;min-height:0;overflow:auto}
+.pane.on{display:block}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.fld{background:var(--bg);border:1px solid var(--bd);border-radius:14px;padding:9px 10px 8px}
+.fld label{display:flex;justify-content:space-between;gap:6px;font-size:12px;color:var(--mut);font-weight:600;margin-bottom:5px}
+.in{display:flex;align-items:center;gap:4px}
+.st{width:34px;height:34px;flex:none;border-radius:10px;border:1px solid var(--bd);background:var(--card);color:var(--fg);font:600 20px/1 Inter,system-ui,sans-serif;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.st:hover{border-color:var(--ink)}
+.st:active{background:var(--ac);border-color:var(--ac);color:#fff}
+.in input[type=number]{flex:1;min-width:0;width:100%;text-align:center;border:0;background:transparent;color:var(--fg);font:700 17px Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums;-moz-appearance:textfield}
+.in input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.in input:focus{outline:2px solid var(--ac);border-radius:6px}
+.left{display:flex;flex-direction:column;gap:10px;min-height:0;min-width:0}
+#view{flex:1}
+.scroll{flex:1;min-height:0;overflow:auto}
+.scroll h3{margin:14px 0 8px}
+.bar{flex:none;background:var(--card);border:1px solid var(--bd);border-radius:18px;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.bar #info{white-space:normal;background:none;border:0;padding:0;margin:0;font-size:13px;color:var(--mut)}
+.bar small{margin:0;font-size:12px}
+.btns4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+#warn:empty{display:none}
+#warn{background:#fff1e6;color:#9a3a00;border:1px solid #ffd2b3;border-radius:12px;padding:8px 11px;font-size:13px;font-weight:500;flex:none}
+#info{white-space:pre-line;background:var(--bg);border:1px solid var(--bd);border-radius:14px;padding:11px 13px;font-size:13.5px;line-height:1.6;margin-bottom:12px}
+h3{font:700 11.5px Inter,system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;margin:12px 0 7px}
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.btn{padding:13px 8px;border-radius:14px;border:1px solid var(--bd);background:var(--bg);color:var(--fg);font:600 14.5px Inter,system-ui,sans-serif;cursor:pointer;transition:.15s}
+.btn::before{content:"↓ "}
+.btn:hover{border-color:var(--ink)}
+.btn.p{background:var(--ink);color:var(--on);border:0}
+.btn.p:hover{background:var(--ac);color:#fff}
+#msg{font-size:13px;margin-top:8px;min-height:1em}
+small{display:block;margin-top:12px;font-size:12.5px;line-height:1.55;color:var(--mut)}
+@media(max-width:860px){
+  .main{grid-template-columns:1fr;grid-template-rows:minmax(260px,46%) 1fr;padding:0 12px 12px;gap:10px}.btns4{grid-template-columns:1fr 1fr}.fld{padding:7px 8px}
+  .top{padding:10px 14px}.top p{display:none}
+  .panel{padding:10px;border-radius:18px}
+  #view{border-radius:18px}
+}
+</style>
+</head>
+<body>
+<div class="top">
+  <div class="mark"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><path d="M7 6v4M17 6v4M7 14v4M17 14v4"/></svg></div>
+  <div><h1>SKÅDIS Behälter</h1><p>Konfigurator für den 3D-Druck</p></div>
+  <div class="sp"></div>
+  <div id="chip" class="chip"></div>
+</div>
+<div class="main">
+  <div class="left">
+  <div id="view"><button id="pb" class="pill on" type="button">Lochplatte</button><div class="hint">Ziehen zum Drehen · Scrollen zum Zoomen</div></div>
+  <div class="bar"><div id="info"></div><div class="btns4"><button class="btn p" id="eS">Behälter · STL</button><button class="btn" id="e3">Behälter · 3MF</button><button class="btn p" id="hS">Haken · STL</button><button class="btn" id="h3">Haken · 3MF</button></div><div id="msg"></div></div>
+  </div>
+  <div class="panel">
+    <div id="warn"></div>
+    <div class="scroll"><div class="segs"><div class="seg"><button id="bR" class="on">Eckig</button><button id="bC">Rund</button></div><div class="seg" id="segM"><button data-m="closed" class="on">Voll</button><button data-m="net">Netz</button><button data-m="hex">Waben</button><button data-m="rand">Zufall</button></div></div><div class="grid" id="g1"></div><button class="btn dice" id="dice" type="button" style="display:none;width:100%;margin-top:10px">Neu würfeln</button><h3>Haken</h3><div class="grid" id="g2"></div>
+    
+    </div>
+  </div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const S={shape:'rect',mode:'closed',cell:14,rib:2,seed:7,dia:70,w:80,d:60,h:60,r:8,wall:2,back:4,floor:2.5,n:2,rowsV:1,hookT:6,hookL:5,hookDrop:6,tol:.4};
+const rect=s=>s.shape==='rect',rnd=s=>s.shape==='round',all=()=>true;
+// key, Label, min, max, step, sichtbar, Gruppe
+const C=[['dia','Innendurchmesser',30,200,1,rnd,1],['w','Innenbreite',30,250,1,rect,1],['d','Innentiefe',20,150,1,rect,1],['r','Innenradius',0,40,.5,rect,1],['h','Innenhöhe',26,200,1,all,1],['wall','Wandstärke',1,5,.2,all,1],['back','Rückwand',2.5,8,.5,rect,1],['floor','Boden',1,6,.2,all,1],['cell','Zellgröße',8,30,1,s=>s.mode!=='closed',1],['rib','Stegbreite',1.2,4,.2,s=>s.mode!=='closed',1],
+['n','Haken nebeneinander',1,6,1,all,2],['rowsV','Haken übereinander',1,4,1,all,2],['hookT','Haken-Stärke',4,8,.5,all,2],['hookL','Länge hinten',3,10,.5,all,2],['hookDrop','Haken unter Rand',5,30,1,all,2],['tol','Spiel am Haken',0,1,.05,all,2]];
+const rows={};
+C.forEach(([k,l,mn,mx,st,show,g])=>{
+  const d=document.createElement('div');d.className='fld';
+  d.innerHTML=`<label><span>${l}</span><span>${k==='n'||k==='rowsV'?'':'mm'}</span></label><div class="in"><button type="button" class="st">−</button><input type="range" min="${mn}" max="${mx}" step="${st}" hidden><input type="number" min="${mn}" max="${mx}" step="${st}" inputmode="decimal"><button type="button" class="st">+</button></div>`;
+  const [rg,nb]=d.querySelectorAll('input'),[bm,bp]=d.querySelectorAll('button');
+  const set=v=>{v=Math.min(+rg.max,Math.max(+rg.min,+v||+rg.min));S[k]=v;rg.value=nb.value=v;build()};
+  nb.onchange=()=>set(nb.value);
+  const rep=(b,sg)=>{let tm,iv;const go=()=>set(+(+nb.value+sg*(+rg.step)).toFixed(3));
+    b.onpointerdown=e=>{e.preventDefault();go();tm=setTimeout(()=>{iv=setInterval(go,70)},380)};
+    ['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,()=>{clearTimeout(tm);clearInterval(iv)}))};
+  rep(bm,-1);rep(bp,1);
+  rows[k]={d,rg,nb,show};$('g'+g).appendChild(d);
+});
+function sync(){C.forEach(([k])=>{const r=rows[k];r.d.style.display=r.show(S)?'':'none';r.rg.value=r.nb.value=S[k]})}
+$('bR').onclick=()=>{S.shape='rect';$('bR').className='on';$('bC').className='';build()};
+$('bC').onclick=()=>{S.shape='round';$('bC').className='on';$('bR').className='';build()};
+document.querySelectorAll('#segM button').forEach(b=>b.onclick=()=>{S.mode=b.dataset.m;document.querySelectorAll('#segM button').forEach(x=>x.classList.toggle('on',x===b));$('dice').style.display=S.mode==='rand'?'':'none';build()});
+$('dice').onclick=()=>{S.seed=Math.floor(Math.random()*1e6);build()};
+document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on',x===b));
+  document.querySelectorAll('.pane').forEach(p=>p.classList.toggle('on',p.id===b.dataset.p));
+});
+$('pb').onclick=e=>{board.visible=!board.visible;e.currentTarget.classList.toggle('on',board.visible)};
+
+// ---- 3D ----
+const view=$('view');
+const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(40,1,1,3000);
+const ren=new THREE.WebGLRenderer({antialias:true,alpha:true});
+ren.setPixelRatio(Math.min(devicePixelRatio,2));view.appendChild(ren.domElement);
+scene.add(new THREE.HemisphereLight(0xffffff,0x8a8f98,.95));
+const dl=new THREE.DirectionalLight(0xffffff,.8);dl.position.set(120,200,260);scene.add(dl);
+const ctrl=new THREE.OrbitControls(cam,ren.domElement);ctrl.enableDamping=true;
+cam.position.set(150,120,230);ctrl.target.set(0,40,20);
+function fit(){const w=view.clientWidth,h=view.clientHeight;if(!w||!h)return;ren.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix()}
+new ResizeObserver(fit).observe(view);fit();
+(function loop(){requestAnimationFrame(loop);ctrl.update();ren.render(scene,cam)})();
+const obj=new THREE.Group(),board=new THREE.Group(),hobj=new THREE.Group();scene.add(obj,board,hobj);
+const mat=new THREE.MeshStandardMaterial({color:0xff5a1f,roughness:.5,side:THREE.DoubleSide});
+const hmat=new THREE.MeshStandardMaterial({color:0x2e2b27,roughness:.5,side:THREE.DoubleSide});
+const bmat=new THREE.MeshStandardMaterial({color:0xdcd8cd,roughness:.85,side:THREE.DoubleSide});
+
+function rr(w,d,r,o){
+  r=Math.max(.01,Math.min(r,w/2,d/2));const x0=-w/2,x1=w/2,y1=-o,y0=-o-d,P=Math.PI,s=new THREE.Shape();
+  s.moveTo(x0+r,y1);s.lineTo(x1-r,y1);s.absarc(x1-r,y1-r,r,P/2,0,true);s.lineTo(x1,y0+r);
+  s.absarc(x1-r,y0+r,r,0,-P/2,true);s.lineTo(x0+r,y0);s.absarc(x0+r,y0+r,r,-P/2,-P,true);
+  s.lineTo(x0,y1-r);s.absarc(x0+r,y1-r,r,P,P/2,true);return s;
+}
+function ext(shape,depth,y){const g=new THREE.ExtrudeGeometry(shape,{depth,bevelEnabled:false,curveSegments:24});g.rotateX(-Math.PI/2);g.translate(0,y,0);return g}
+function box(x0,x1,y0,y1,z0,z1){const g=new THREE.BoxGeometry(x1-x0,y1-y0,z1-z0);g.translate((x0+x1)/2,(y0+y1)/2,(z0+z1)/2);return g}
+const HK={plf:()=>2.8};
+// Wandring mit Stecklöchern (Notches) an der Rückseite
+function ringShape(W,D,ro,wi,di,ri,o,nots){
+  const V=THREE.Vector2;let pts=rr(W,D,ro,0).getSpacedPoints(480);pts.pop();
+  const inn=p=>nots.find(n=>p.x>n.xa&&p.x<n.xb&&p.y>-n.zp);
+  const st=Math.max(0,pts.findIndex(p=>!inn(p)));pts=pts.slice(st).concat(pts.slice(0,st));
+  const out=[];let cur=null,last=null;
+  for(let i=0;i<pts.length;i++){
+    const p=pts[i],n=inn(p);
+    if(n){
+      if(!cur){const q=pts[i-1],k=(n.xa-q.x)/(p.x-q.x);out.push(new V(n.xa,q.y+(p.y-q.y)*k),new V(n.xa,-n.zp));cur=n}
+      last=p;
+    }else{
+      if(cur){const k=(cur.xb-last.x)/(p.x-last.x);out.push(new V(cur.xb,-cur.zp),new V(cur.xb,last.y+(p.y-last.y)*k));cur=null}
+      out.push(p);
+    }
+  }
+  if(cur){const p=pts[0],k=(cur.xb-last.x)/(p.x-last.x);out.push(new V(cur.xb,-cur.zp),new V(cur.xb,last.y+(p.y-last.y)*k))}
+  const s=new THREE.Shape(out);s.holes.push(rr(wi,di,ri,o));return s;
+}
+// L-Haken: Zapfen im Steckloch, Lasche durch das Langloch, Nase hinter der Platte
+function hook2(xc,yt,tw,td,ht,dt,L,pg,rf){
+  const P=Math.PI,s=new THREE.Shape(),ro=Math.min(dt,ht)*.8,r2=Math.min(1.2,dt/2),u0=-(pg-.2);
+  s.moveTo(u0,yt);s.lineTo(td+dt-ro,yt);s.absarc(td+dt-ro,yt-ro,ro,P/2,0,true);
+  s.lineTo(td+dt,yt-L+r2);s.absarc(td+dt-r2,yt-L+r2,r2,0,-P/2,true);
+  s.lineTo(td+r2,yt-L);s.absarc(td+r2,yt-L+r2,r2,-P/2,-P,true);
+  s.lineTo(td,yt-ht-rf);s.absarc(td-rf,yt-ht-rf,rf,0,P/2,false);
+  s.lineTo(u0,yt-ht);
+  const g=new THREE.ExtrudeGeometry(s,{depth:tw,bevelEnabled:false,curveSegments:10});
+  g.rotateY(P/2);g.translate(xc-tw/2,0,0);return g;
+}
+function hookGeos(xc,yt){
+  const ht=S.hookT,tw=5-S.tol,td=5+S.tol,dt=Math.max(2.4,ht*.45),L=ht+S.hookL,rf=Math.max(.05,S.tol*.85);
+  return [hook2(xc,yt,tw,td,ht,dt,L,HK.plf(xc),rf)];
+}
+// ---- Netz- und Wabenwand ----
+// ---- Zufalls-Netz (Voronoi) ----
+function rnd32(seed){let a=seed>>>0;return()=>{a=(a+0x6D2B79F5)>>>0;let t=a;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296}}
+function clipPoly(poly,tags,nx,ny,cc,tag){
+  const np=[],nt=[],L=poly.length;
+  for(let k=0;k<L;k++){
+    const A=poly[k],B=poly[(k+1)%L],da=nx*A[0]+ny*A[1]-cc,db=nx*B[0]+ny*B[1]-cc,tg=tags[k];
+    if(da<=0){np.push(A);nt.push(tg);
+      if(db>0){const t=da/(da-db);np.push([A[0]+(B[0]-A[0])*t,A[1]+(B[1]-A[1])*t]);nt.push(tag)}}
+    else if(db<=0){const t=da/(da-db);np.push([A[0]+(B[0]-A[0])*t,A[1]+(B[1]-A[1])*t]);nt.push(tg)}
+  }
+  return [np,nt];
+}
+function vorRibs(Po,yA,yB,cell,seed){
+  const key=[Po.toFixed(2),yA.toFixed(1),yB.toFixed(1),cell,seed].join();
+  if(vorRibs.k===key)return vorRibs.v;
+  const R=rnd32(seed),y0=yA-cell*1.5,y1=yB+cell*1.5,dm=cell*.78,P=[];
+  const far=(s,y)=>P.every(q=>{let d=Math.abs(s-q[0]);d=Math.min(d,Po-d);return d*d+(y-q[1])**2>=dm*dm});
+  for(let it=0,miss=0;miss<400&&it<60000;it++){const s=R()*Po,y=y0+R()*(y1-y0);if(far(s,y)){P.push([s,y]);miss=0}else miss++}
+  const E=[],rad=cell*3.2,cand=[];
+  P.forEach((q,j)=>[-1,0,1].forEach(m=>cand.push([q[0]+m*Po,q[1],j,m])));
+  P.forEach((p,i)=>{
+    let poly=[[p[0]-rad,p[1]-rad],[p[0]+rad,p[1]-rad],[p[0]+rad,p[1]+rad],[p[0]-rad,p[1]+rad]],tags=[-1,-1,-1,-1];
+    for(const [qs,qy,j,m] of cand){
+      if(j===i&&m===0)continue;
+      const dx=qs-p[0],dy=qy-p[1];if(dx*dx+dy*dy>4*rad*rad)continue;
+      [poly,tags]=clipPoly(poly,tags,dx,dy,dx*(p[0]+qs)/2+dy*(p[1]+qy)/2,j*3+m+1);
+      if(poly.length<3)break;
+    }
+    poly.forEach((v,k)=>{const tg=tags[k];if(tg<0)return;const j=Math.floor(tg/3),m=tg%3-1;
+      if(i<j||(i===j&&m>0)){const w2=poly[(k+1)%poly.length];E.push([v[0],v[1],w2[0],w2[1]])}});
+  });
+  vorRibs.k=key;vorRibs.v=E;return E;
+}
+function clipN(pts,nots){
+  const V=THREE.Vector2,inn=p=>nots.find(n=>p.x>n.xa&&p.x<n.xb&&p.y>-n.zp),out=[];let cur=null,last=null;
+  for(let i=0;i<pts.length;i++){const p=pts[i],n=inn(p);
+    if(n){if(!cur){const q=pts[i-1],k=(n.xa-q.x)/(p.x-q.x);out.push(new V(n.xa,q.y+(p.y-q.y)*k),new V(n.xa,-n.zp));cur=n}last=p}
+    else{if(cur){const k=(cur.xb-last.x)/(p.x-last.x);out.push(new V(cur.xb,-cur.zp),new V(cur.xb,last.y+(p.y-last.y)*k));cur=null}out.push(p)}}
+  return out;
+}
+function mkGeo(rg){
+  const pos=[],K=rg.length-1,cen=r=>[0,1,2].map(i=>(r[0][i]+r[1][i]+r[2][i]+r[3][i])/4);
+  const sub=(a,b)=>a.map((x,i)=>x-b[i]),cr=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+  const nr=cr(sub(rg[0][1],rg[0][0]),sub(rg[0][2],rg[0][1])),tt=sub(cen(rg[1]),cen(rg[0]));
+  const T=nr[0]*tt[0]+nr[1]*tt[1]+nr[2]*tt[2]>0?(a,b,c)=>pos.push(...a,...b,...c):(a,b,c)=>pos.push(...a,...c,...b);
+  for(let k=0;k<K;k++){const r=rg[k],q=rg[k+1];for(let e=0;e<4;e++){const e2=(e+1)%4;T(r[e],r[e2],q[e2]);T(r[e],q[e2],q[e])}}
+  const r0=rg[0],r1=rg[K];T(r0[0],r0[2],r0[1]);T(r0[0],r0[3],r0[2]);T(r1[0],r1[1],r1[2]);T(r1[0],r1[2],r1[3]);
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.computeVertexNormals();return g;
+}
+function meshWall(parts,P){
+  const {W,D,t,tb,R,f,H,nots,zones,xs,tw,c}=P,N=480;
+  const prep=sh=>{const p=sh.getSpacedPoints(N);p.pop();let k=0;for(let i=1;i<p.length;i++)if(p[i].y<p[k].y-1e-6)k=i;return p.slice(k).concat(p.slice(0,k))};
+  const O=prep(rr(W,D,R?W/2:S.r+t,0)),I=prep(rr(W-2*t,D-t-tb,R?W/2-t:Math.max(S.r,.01),tb)),n=O.length;
+  let Po=0;for(let i=0;i<n;i++){const a=O[i],b=O[(i+1)%n];Po+=Math.hypot(b.x-a.x,b.y-a.y)}
+  const xmax=Math.max(...xs.map(Math.abs)),xz=Math.min(xmax+tw/2+c+7,R?W/2*.95:W/2-(S.r+t));
+  const inB=p=>Math.abs(p.x)<=xz&&p.y>-D/2;
+  const b0=O.findIndex(inB);let b1=n-1;while(b1>0&&!inB(O[b1]))b1--;
+  const panel=ns=>new THREE.Shape([...clipN(O.slice(b0,b1+1),ns),...I.slice(b0,b1+1).reverse()]);
+  let yy=f;zones.forEach(([za,zb])=>{if(za>yy)parts.push(ext(panel([]),za-yy,yy));parts.push(ext(panel(nots),zb-za,za));yy=zb});
+  if(H>yy)parts.push(ext(panel([]),H-yy,yy));
+  const pt=(A,uu)=>{uu=((uu%1)+1)%1;const fl=uu*n,i=Math.floor(fl)%n,j=(i+1)%n,k=fl-Math.floor(fl);return[A[i].x+(A[j].x-A[i].x)*k,A[i].y+(A[j].y-A[i].y)*k]};
+  const P3=(A,uu,y)=>{const q=pt(A,uu);return[q[0],y,-q[1]]};
+  const sweep=(u0,y0,u1,y1,hh,K)=>{const rg=[];for(let k=0;k<=K;k++){const uu=u0+(u1-u0)*k/K,y=y0+(y1-y0)*k/K;rg.push([P3(O,uu,y+hh),P3(O,uu,y-hh),P3(I,uu,y-hh),P3(I,uu,y+hh)])}return mkGeo(rg)};
+  const ysweep=(u0,y0,u1,y1,du,K)=>{const rg=[];for(let k=0;k<=K;k++){const uu=u0+(u1-u0)*k/K,y=y0+(y1-y0)*k/K;rg.push([P3(O,uu-du,y),P3(O,uu+du,y),P3(I,uu+du,y),P3(I,uu-du,y)])}return mkGeo(rg)};
+  const u=s=>s/Po,w=S.rib,bnd=Math.max(3,w*1.5),yA=f+bnd,yB=H-bnd,hgt=yB-yA;
+  const run=[[0,b0/n*Po],[b1/n*Po,Po]];
+  run.forEach(([ra,rb])=>{if(rb-ra<1)return;const K=Math.max(2,Math.ceil((rb-ra)/3));
+    [f+bnd/2,H-bnd/2].forEach(yc=>parts.push(sweep(u(ra-.3),yc,u(rb+.3),yc,bnd/2,K)))});
+  const Nc=Math.max(5,Math.round(Po/S.cell)),a=Po/Nc,e=w*.5;
+  function rib(s0,y0,s1,y1){
+    let ds=s1-s0,dy=y1-y0;const L=Math.hypot(ds,dy);if(L<1e-6)return;
+    const ux=ds/L,uy=dy/L;s0-=ux*e;y0-=uy*e;s1+=ux*e;y1+=uy*e;ds=s1-s0;dy=y1-y0;
+    for(const m of[-1,0,1])for(const [ra,rb] of run){
+      let ta=0,tb2=1;const sm=s0+m*Po;
+      if(Math.abs(ds)<1e-6){if(sm<ra-.3||sm>rb+.3)continue}
+      else{ta=Math.max(ta,(ra-.3-sm)/ds);tb2=Math.min(tb2,(rb+.3-sm)/ds)}
+      if(Math.abs(dy)>1e-6){const t1=(yA-.4-y0)/dy,t2=(yB+.4-y0)/dy;ta=Math.max(ta,Math.min(t1,t2));tb2=Math.min(tb2,Math.max(t1,t2))}
+      else if(y0<yA-.4||y0>yB+.4)continue;
+      if(tb2-ta<=0)continue;
+      const sa=sm+ds*ta,sb=sm+ds*tb2,ya=y0+dy*ta,yb=y0+dy*tb2;
+      if(Math.hypot(sb-sa,yb-ya)<.8)continue;
+      const len=Math.hypot(sb-sa,yb-ya),K=Math.max(2,Math.ceil(len/3));
+      if(Math.abs(dy)>Math.abs(ds))parts.push(ysweep(u(sa),ya,u(sb),yb,(w/2)*Math.sqrt(1+(ds/dy)**2)/Po,K));
+      else{const sl=dy/ds;parts.push(sweep(u(sa),ya,u(sb),yb,w*Math.sqrt(1+sl*sl)/2,K))}
+    }
+  }
+  if(S.mode==='net'){for(let k=0;k<Nc;k++){rib(k*a,yA,k*a+hgt,yB);rib(k*a-hgt,yB,k*a,yA)}}
+  else if(S.mode==='rand'){vorRibs(Po,yA,yB,S.cell,S.seed).forEach(([x0,y0,x1,y1])=>x0<=x1?rib(x0,y0,x1,y1):rib(x1,y1,x0,y0))}
+  else{const Rr=a/Math.sqrt(3),rs=Math.ceil(hgt/(1.5*Rr))+2;
+    for(let r=-1;r<rs;r++){const cy=yA+r*1.5*Rr,off=(r&1)*a/2;
+      for(let c2=0;c2<Nc;c2++){const cx=c2*a+off;
+        rib(cx-a/2,cy+Rr/2,cx,cy+Rr);rib(cx,cy+Rr,cx+a/2,cy+Rr/2);rib(cx+a/2,cy-Rr/2,cx+a/2,cy+Rr/2)}}}
+}
+function limits(){
+  const n=rnd(S)?Math.floor((.24*S.dia/2-4)/20)+1:Math.floor((S.w/2-S.r-4)/20)+1;
+  return Math.max(1,Math.min(6,n));
+}
+function build(){
+  const R=rnd(S);
+  rows.r.rg.max=rows.r.nb.max=Math.max(1,Math.floor(Math.min(S.w,S.d)/2));
+  if(S.r>+rows.r.rg.max)S.r=+rows.r.rg.max;
+  const nmax=limits();rows.n.rg.max=rows.n.nb.max=nmax;if(S.n>nmax)S.n=nmax;
+  const rm=Math.max(1,Math.min(4,Math.floor((S.h-Math.min(S.hookDrop,S.h+S.floor-12)-S.hookT-2)/40)+1));
+  rows.rowsV.rg.max=rows.rowsV.nb.max=rm;if(S.rowsV>rm)S.rowsV=rm;
+  sync();
+  const t=S.wall,f=S.floor,tb=R?t:S.back,W=(R?S.dia:S.w)+2*t,D=(R?S.dia:S.d)+t+tb,H=S.h+f;
+  const parts=[],hparts=[];
+  parts.push(ext(rr(W,D,R?W/2:S.r+t,0),f,0));
+  const top=H-Math.min(S.hookDrop,H-12),tw=5-S.tol,ht=S.hookT,c=S.tol*.5+.05,rad=W/2;
+  const Gf=x=>R?rad-Math.sqrt(Math.max(rad*rad-x*x,0)):0;
+  const dp=R?Math.max(.8,t-1.2):Math.max(.8,Math.min(tb-1.2,4));
+  HK.plf=xc=>R?Gf(Math.abs(xc)+tw/2+c)+dp:dp;
+  const xs=[];for(let i=0;i<S.n;i++)xs.push((i-(S.n-1)/2)*40);
+  const nots=xs.map(x=>({xa:x-tw/2-c,xb:x+tw/2+c,zp:HK.plf(x)}));
+  const ring=ns=>ringShape(W,D,R?W/2:S.r+t,W-2*t,D-t-tb,R?W/2-t:Math.max(S.r,.01),tb,ns);
+  const ys=[];for(let j=0;j<S.rowsV;j++)ys.push(top-40*j);
+  const zones=ys.map(y=>[y-ht-c,y+c]).reverse();let yy=f;
+  if(S.mode==='closed'){zones.forEach(([a,b])=>{if(a>yy)parts.push(ext(ring([]),a-yy,yy));parts.push(ext(ring(nots),b-a,a));yy=b});
+  if(H>yy)parts.push(ext(ring([]),H-yy,yy))}else meshWall(parts,{W,D,t,tb,R,f,H,nots,zones,xs,tw,c});
+  xs.forEach(xc=>ys.forEach(yt=>hparts.push(...hookGeos(xc,yt))));
+  while(obj.children.length)obj.children.pop().geometry.dispose();
+  parts.forEach(g=>obj.add(new THREE.Mesh(g,mat)));
+  while(hobj.children.length)hobj.children.pop().geometry.dispose();
+  hparts.forEach(g=>hobj.add(new THREE.Mesh(g,hmat)));
+  // Lochplatte
+  while(board.children.length)board.children.pop().geometry.dispose();
+  const tcy=top-ht+7.5,y1=H+40,y0=-30,bs=new THREE.Shape();
+  bs.moveTo(-150,y0);bs.lineTo(150,y0);bs.lineTo(150,y1);bs.lineTo(-150,y1);bs.lineTo(-150,y0);
+  const base=S.n%2?0:20,hy=[];
+  for(let y=tcy;y>=y0+10;y-=20)hy.push(y);for(let y=tcy+20;y<=y1-10;y+=20)hy.push(y);
+  hy.forEach(y=>{
+    const idx=Math.abs(Math.round((y-tcy)/20)),off=idx%2?base+20:base;
+    for(let k=-4;k<=4;k++){
+      const x=off+40*k;if(Math.abs(x)>140)continue;
+      const p=new THREE.Path();p.moveTo(x+2.5,y-5);p.lineTo(x+2.5,y+5);p.absarc(x,y+5,2.5,0,Math.PI,false);
+      p.lineTo(x-2.5,y-5);p.absarc(x,y-5,2.5,Math.PI,2*Math.PI,false);bs.holes.push(p);
+    }
+  });
+  const bg=new THREE.ExtrudeGeometry(bs,{depth:5,bevelEnabled:false,curveSegments:20});bg.translate(0,0,-5);
+  board.add(new THREE.Mesh(bg,bmat));
+  // Hinweise
+  let w='';
+  if(!R&&(S.n-1)*20+4>S.w/2-S.r)w='Haken liegen im abgerundeten Bereich – Breite erhöhen oder Radius verkleinern.';
+  if(S.hookT+S.hookL>13)w+=(w?' ':'')+'Haken evtl. zu lang zum Einfädeln (Langloch nur 15 mm hoch).';
+  if(dp<1.6)w+=(w?' ':'')+'Steckloch nur '+dp.toFixed(1)+' mm tief – '+(R?'Wand':'Rückwand')+' dicker machen.';
+  $('warn').textContent=w;
+  $('chip').textContent=`Außen ${W.toFixed(0)} × ${D.toFixed(0)} × ${+H.toFixed(1)} mm`;
+  const vol=R?Math.PI*S.dia*S.dia/4*S.h:(S.w*S.d-(4-Math.PI)*S.r*S.r)*S.h;
+  $('info').textContent=`Innenvolumen ca. ${Math.round(vol/1000)} cm³ · Haken: ${S.n*S.rowsV} Stück (${S.n} × ${S.rowsV}) · Steckloch ${dp.toFixed(1)} mm tief`;
+}
+build();
+
+// ---- Export ----
+function tris(){
+  const T=[];
+  obj.children.forEach(m=>{const p=m.geometry.toNonIndexed().attributes.position.array;
+    for(let i=0;i<p.length;i+=3)T.push(p[i],-p[i+2],p[i+1]);});
+  return T;
+}
+function htris(){
+  const A=[];
+  hookGeos(0,0).forEach(x=>{const p=x.toNonIndexed().attributes.position.array;for(let i=0;i<p.length;i+=3)A.push(p[i+1],p[i+2],p[i])});
+  const mn=[1e9,1e9,1e9],mx=[-1e9,-1e9,-1e9];
+  for(let i=0;i<A.length;i+=3)for(let k=0;k<3;k++){mn[k]=Math.min(mn[k],A[i+k]);mx[k]=Math.max(mx[k],A[i+k])}
+  const N=S.n*S.rowsV,dy=mx[1]-mn[1]+3,T=[];
+  for(let c=0;c<N;c++)for(let i=0;i<A.length;i+=3)T.push(A[i]-mn[0],A[i+1]-mn[1]+c*dy,A[i+2]-mn[2]);
+  return T;
+}
+function stl(T){
+  const n=T.length/9,b=new ArrayBuffer(84+n*50),v=new DataView(b);v.setUint32(80,n,true);
+  for(let i=0;i<n;i++){const o=84+i*50,a=T.slice(i*9,i*9+9);
+    const ux=a[3]-a[0],uy=a[4]-a[1],uz=a[5]-a[2],vx=a[6]-a[0],vy=a[7]-a[1],vz=a[8]-a[2];
+    let nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;const l=Math.hypot(nx,ny,nz)||1;
+    [nx/l,ny/l,nz/l,...a].forEach((x,j)=>v.setFloat32(o+j*4,x,true));}
+  return new Uint8Array(b);
+}
+async function m3(T){
+  const map=new Map(),V=[],F=[];
+  const id=(x,y,z)=>{const k=x.toFixed(4)+','+y.toFixed(4)+','+z.toFixed(4);let i=map.get(k);if(i===undefined){i=V.length;map.set(k,i);V.push(`<vertex x="${x.toFixed(4)}" y="${y.toFixed(4)}" z="${z.toFixed(4)}"/>`)}return i};
+  for(let i=0;i<T.length;i+=9)F.push(`<triangle v1="${id(T[i],T[i+1],T[i+2])}" v2="${id(T[i+3],T[i+4],T[i+5])}" v3="${id(T[i+6],T[i+7],T[i+8])}"/>`);
+  const z=new JSZip();
+  z.file('[Content_Types].xml','<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/></Types>');
+  z.file('_rels/.rels','<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Target="/3D/3dmodel.model" Id="rel0" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>');
+  z.file('3D/3dmodel.model',`<?xml version="1.0" encoding="UTF-8"?><model unit="millimeter" xml:lang="de-DE" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02"><resources><object id="1" type="model"><mesh><vertices>${V.join('')}</vertices><triangles>${F.join('')}</triangles></mesh></object></resources><build><item objectid="1"/></build></model>`);
+  return z.generateAsync({type:'uint8array',compression:'DEFLATE'});
+}
+let dl_;
+async function save(ext,w){
+  const msg=$('msg');msg.textContent='';
+  try{
+    if(!dl_&&typeof claude!=='undefined')dl_=await claude.use('downloads');
+    const R=rnd(S),T=w==='h'?htris():tris();
+    const name=w==='h'?`skadis-haken-${S.n*S.rowsV}x.${ext}`:`skadis-${R?'rund':'eckig'}-${R?S.dia:S.w+'x'+S.d}x${S.h}.${ext}`;
+    const data=ext==='stl'?stl(T):await m3(T);
+    if(dl_)await dl_.save({filename:name,data});
+    else{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data]));a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
+  }catch(e){msg.textContent=e&&e.code==='declined'?'Abgebrochen.':'Export fehlgeschlagen: '+(e&&e.message||e)}
+}
+$('eS').onclick=()=>save('stl');$('e3').onclick=()=>save('3mf');
+$('hS').onclick=()=>save('stl','h');$('h3').onclick=()=>save('3mf','h');
+</script>
+</body>
+</html>
